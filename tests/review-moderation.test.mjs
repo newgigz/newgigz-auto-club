@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {moderationDecision as decide,validateDealerResponse as response} from '../review-moderation.mjs';
+const base={status:'pending',decision:'approved',verifiedInteraction:true,reason:'Verified customer interaction.'};
+test('verified approval',()=>assert.ok(decide(base)));
+test('unverified approval denied',()=>assert.equal(decide({...base,verifiedInteraction:false}),false));
+test('reason required',()=>assert.equal(decide({...base,reason:''}),false));
+test('approved may be hidden',()=>assert.ok(decide({...base,status:'approved',decision:'hidden'})));
+test('hidden requires fresh review',()=>assert.equal(decide({...base,status:'hidden'}),false));
+test('unknown status denied',()=>assert.equal(decide({...base,status:'constructor'}),false));
+test('response accepted',()=>assert.equal(response(' Thank you for your feedback. ').data,'Thank you for your feedback.'));
+test('short response denied',()=>assert.ok(response('ok').error));
+test('oversize response denied',()=>assert.ok(response('x'.repeat(2001)).error));
