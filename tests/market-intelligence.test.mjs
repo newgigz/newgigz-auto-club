@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {priceBenchmark as b} from '../market-intelligence.mjs';
+const target={make:'Honda',model:'Odyssey',year:2014,state:'GA'};
+const rows=[100,200,300,400,500].map((priceCents,i)=>({...target,id:String(i),priceCents,status:'published',currency:'USD'}));
+test('median',()=>assert.equal(b(rows,target).median,300));
+test('even median',()=>assert.equal(b([...rows,{...rows[0],id:'6',priceCents:600}],target).median,350));
+test('small sample suppressed',()=>assert.equal(b(rows.slice(0,4),target).median,null));
+test('duplicate excluded',()=>assert.equal(b([...rows,rows[0]],target).count,5));
+for(const [key,value] of [['state','TX'],['year',2015],['model','Civic'],['status','draft'],['currency','EUR'],['priceCents',0]])test('exclude '+key,()=>assert.equal(b([...rows.slice(1),{...rows[0],[key]:value}],target).count,4));
+test('invalid scope',()=>assert.equal(b(rows,{}).reason,'invalid_scope'));
+test('case insensitive scope',()=>assert.equal(b(rows,{...target,make:' HONDA '}).count,5));
