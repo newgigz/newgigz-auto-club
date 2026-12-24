@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dealerMetrics as m} from '../dealer-analytics.mjs';
+test('missing data remains unknown',()=>assert.equal(m().views,null));
+test('zero views valid',()=>assert.equal(m({listingViews:0}).views,0));
+test('view conversion uses converting views',()=>assert.equal(m({listingViews:100,viewsWithInquiry:5,inquiries:10}).viewConversion,.05));
+test('inconsistent view count rejected',()=>assert.equal(m({listingViews:2,viewsWithInquiry:3}).viewConversion,null));
+test('closed conversion',()=>assert.equal(m({closedWon:3,closedLost:2}).closedLeadConversion,.6));
+test('missing closed count',()=>assert.equal(m({closedWon:3}).closedLeadConversion,null));
+test('inventory turnover',()=>assert.equal(m({soldVehicles:15,inventoryAtStart:10,inventoryAtEnd:20}).inventoryTurnover,1));
+test('zero inventory',()=>assert.equal(m({soldVehicles:1,inventoryAtStart:0,inventoryAtEnd:0}).inventoryTurnover,null));
+test('cost per inquiry',()=>assert.equal(m({adSpendCents:10000,inquiries:5,currency:'USD'}).costPerInquiryCents,2000));
+test('unknown currency',()=>assert.equal(m({adSpendCents:10000,inquiries:5}).costPerInquiryCents,null));
+test('zero inquiries',()=>assert.equal(m({adSpendCents:10000,inquiries:0,currency:'USD'}).costPerInquiryCents,null));
+test('invalid counts',()=>assert.equal(m({soldVehicles:-1}).sold,null));
