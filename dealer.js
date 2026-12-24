@@ -18,12 +18,12 @@ $('tab-login').addEventListener('click',()=>setTab('login'));
 async function loadVehicles(){
  const dealer=currentDealership, token=generation;
  if(!dealer||dealer.status!=='approved')return;
- const {data,error}=await supabase.from('vehicles').select('id,year,make,model,vin,price,status,created_at').eq('dealership_id',dealer.id).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await supabase.from('vehicles').select('id,year,make,model,vin,price,mileage,description,status,created_at').eq('dealership_id',dealer.id).order('created_at',{ascending:false}).limit(100);
  if(token!==generation)return;
  const list=$('vehicle-list');list.replaceChildren();
  if(error){vehicleNotice('Unable to load vehicle inventory.');return;}
  if(!data.length){const p=document.createElement('p');p.textContent='No vehicles submitted yet.';list.append(p);return;}
- for(const v of data){const item=document.createElement('div');const p=document.createElement('p');p.textContent=`${v.year} ${v.make} ${v.model} | VIN ${v.vin} | $${Number(v.price).toLocaleString('en-US')} | ${v.status}`;item.append(p);if(v.status==='draft'){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Manage photographs';b.setAttribute('aria-label',`Manage photographs for ${v.year} ${v.make} ${v.model}, VIN ${v.vin}`);b.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)photos.open(v);});item.append(b);}list.append(item);}
+ for(const v of data){const item=document.createElement('div');const p=document.createElement('p');p.textContent=`${v.year} ${v.make} ${v.model} | VIN ${v.vin} | $${Number(v.price).toLocaleString('en-US')} | ${v.status}`;item.append(p);if(v.status==='draft'){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Manage photographs';b.setAttribute('aria-label',`Manage photographs for ${v.year} ${v.make} ${v.model}, VIN ${v.vin}`);b.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)photos.open(v);});item.append(b);const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit draft details';edit.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)openDraftEditor(item,v,dealer,token);});item.append(edit);}list.append(item);}
 }
 async function render(user){
  const token=++generation; currentUser=user?.id||null;photos.close();currentDealership=null;
@@ -82,3 +82,31 @@ $('decode-vin').addEventListener('click',async()=>{
  }catch{if(token===generation)status.textContent='VIN information unavailable. Enter vehicle details manually.';}
  finally{clearTimeout(timer);button.disabled=false;}
 });
+
+function openDraftEditor(item,vehicle,dealer,token){
+ if(item.querySelector('form'))return;
+ const form=document.createElement('form');
+ const fields={};
+ for(const [key,label,value] of [['price','Asking price (USD)',vehicle.price],['mileage','Mileage',vehicle.mileage],['description','Description',vehicle.description??'']]){
+  const wrapper=document.createElement('label');wrapper.textContent=label;
+  const input=document.createElement(key==='description'?'textarea':'input');
+  if(key==='description'){input.maxLength=3000;}else{input.type='number';input.min='0';input.step=key==='price'?'0.01':'1';input.required=true;}
+  input.value=value??'';fields[key]=input;wrapper.append(input);form.append(wrapper);
+ }
+ const save=document.createElement('button');save.type='submit';save.textContent='Save draft changes';
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.onclick=()=>form.remove();form.append(save,cancel);item.append(form);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(save.disabled||token!==generation||currentDealership?.id!==dealer.id)return;
+  const error=validateVehicleDraft({...vehicle,price:fields.price.value,mileage:fields.mileage.value});
+  if(error)return vehicleNotice(error);
+  save.disabled=true;cancel.disabled=true;
+  try{
+   const {data,error}=await supabase.from('vehicles').update({price:Number(fields.price.value),mileage:Number(fields.mileage.value),description:fields.description.value.trim()||null}).eq('id',vehicle.id).eq('dealership_id',dealer.id).eq('status','draft').select('id').maybeSingle();
+   if(token!==generation)return;
+   if(error||!data)return vehicleNotice('Draft update not confirmed. Refresh inventory before retrying.');
+   vehicleNotice('Draft changes saved.');await loadVehicles();
+  }catch{if(token===generation)vehicleNotice('Draft update could not be confirmed. Refresh inventory.');}
+  finally{save.disabled=false;cancel.disabled=false;}
+ });
+}
