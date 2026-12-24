@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {trafficEvent as event} from '../traffic-analytics.mjs';
+const base={event:'page_view',page:'home',source:'direct'};
+test('no consent no event',()=>assert.equal(event(base,false),null));
+test('truthy string not consent',()=>assert.equal(event(base,'true'),null));
+test('valid event',()=>assert.deepEqual(event(base,true),base));
+test('unknown event denied',()=>assert.equal(event({...base,event:'custom'},true),null));
+test('unknown page denied',()=>assert.equal(event({...base,page:'/private?email=x'},true),null));
+test('unknown source sanitized',()=>assert.equal(event({...base,source:'https://example.test/?email=x'},true).source,'unknown'));
+test('personal fields dropped',()=>assert.deepEqual(event({...base,email:'buyer@example.test',phone:'123',ip:'127.0.0.1',query:'private'},true),base));
+test('vehicle ID required',()=>assert.equal(event({...base,event:'vehicle_view'},true),null));
+test('valid vehicle event',()=>assert.equal(event({...base,event:'vehicle_view',vehicleId:'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'},true).vehicleId,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
+test('inquiry requires vehicle',()=>assert.equal(event({...base,event:'inquiry_submitted'},true),null));
