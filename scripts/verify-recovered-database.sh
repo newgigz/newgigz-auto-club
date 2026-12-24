@@ -7,4 +7,5 @@ cd "$(dirname "$0")/.."
 [[ -z "${PGSERVICE:-}" && -z "${PGHOSTADDR:-}" ]] || { echo "Connection overrides prohibited" >&2; exit 2; }
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/schema-contract.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/application-security.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/recovery/rls-baseline.sql
 echo "Minimum schema and security checks passed; functional tests still required."
