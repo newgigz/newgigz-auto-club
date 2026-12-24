@@ -32,7 +32,7 @@ root.innerHTML = `
         <a href="https://verify.sos.ga.gov/verification/Search.aspx?facility=Y"
            target="_blank"
            rel="noopener noreferrer">
-            Georgia dealer license lookup (official)
+            Georgia licensing authority search (verification capability not confirmed)
         </a>
     </p>
 
@@ -40,7 +40,7 @@ root.innerHTML = `
         <a href="https://ecorp.sos.ga.gov/BusinessSearch"
            target="_blank"
            rel="noopener noreferrer">
-            Georgia business registration lookup (official)
+            Georgia business registration search (official)
         </a>
     </p>
 
@@ -347,7 +347,12 @@ function renderDocumentType(dealer, type, label, docs) {
         doc => doc.document_type === type
     );
 
-    const current = matching.find(doc => doc.is_current);
+    const currentRecords = matching.filter(doc => doc.is_current === true);
+    if (currentRecords.length > 1) {
+        section.append(txt('p', 'Conflicting current submissions. Review blocked until the records are reconciled.'));
+        return section;
+    }
+    const current = currentRecords[0];
 
     const history = matching
         .filter(doc => !doc.is_current)
@@ -495,6 +500,7 @@ async function refresh() {
         );
 
         const ready = TYPES.every(([type]) =>
+            currentDocs.filter(doc => doc.document_type === type).length === 1 &&
             currentDocs.some(doc =>
                 doc.document_type === type &&
                 doc.review_status === 'verified' &&
