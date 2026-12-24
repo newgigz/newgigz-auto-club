@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {executiveMetrics as m} from '../business-analytics.mjs';
+test('missing values stay unknown',()=>assert.equal(m().verifiedRevenueCents,null));
+test('zero revenue is valid',()=>assert.equal(m({verifiedRevenueCents:0,currency:'USD'}).verifiedRevenueCents,0));
+test('approval rate',()=>assert.equal(m({dealerships:10,approvedDealerships:8}).approvalRate,.8));
+test('inventory utilization',()=>assert.equal(m({publishedVehicles:10,listingCapacity:20}).inventoryUtilization,.5));
+test('zero denominator',()=>assert.equal(m({publishedVehicles:0,listingCapacity:0}).inventoryUtilization,null));
+test('inconsistent count',()=>assert.equal(m({publishedVehicles:21,listingCapacity:20}).inventoryUtilization,null));
+test('visitor conversion',()=>assert.equal(m({eligibleVisits:100,convertingVisits:5}).visitorConversion,.05));
+test('closed conversion',()=>assert.equal(m({closedWon:3,closedLost:1}).closedLeadConversion,.75));
+test('missing closed lost',()=>assert.equal(m({closedWon:3}).closedLeadConversion,null));
+test('invalid count',()=>assert.equal(m({dealerships:-1}).dealerships,null));
+test('fractional cents invalid',()=>assert.equal(m({verifiedRevenueCents:1.5}).verifiedRevenueCents,null));
+test('unknown currency not assumed',()=>assert.equal(m({verifiedRevenueCents:100}).currency,null));
