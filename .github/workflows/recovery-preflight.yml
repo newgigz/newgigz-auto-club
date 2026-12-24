@@ -49,7 +49,9 @@ jobs:
       - name: Verify incomplete recovery is rejected
         run: bash tests/recovery/contract-negative.sh
       - name: Check administrator browser module syntax
-        run: node --input-type=module --check < admin-documents.js
+        run: |
+          node --input-type=module --check < admin-documents.js
+          node --input-type=module --check < dealer.js
       - name: Test dealership document readiness
         run: node --test tests/dealer-document-readiness.test.mjs
       - name: Report scope
