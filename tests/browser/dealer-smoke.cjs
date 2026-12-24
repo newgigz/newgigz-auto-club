@@ -29,6 +29,34 @@ const assert = require('node:assert/strict');
  assert.equal(await page.locator('#signup').isVisible(),true);
  assert.equal(await page.locator('#login').isVisible(),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Desktop horizontal overflow');
+ const mock=await browser.newPage();
+ await mock.route('**/*',route=>{
+  const url=route.request().url();
+  if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
+   export function createClient(){return {auth:{
+    onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}};},
+    async getUser(){return {data:{user:null},error:null};},
+    async signUp(args){window.__mockSignup=args.email;return {data:{},error:null};},
+    async signInWithPassword(args){window.__mockLogin=args.email;return {data:{},error:{message:'synthetic invalid credentials'}};}
+   }};}
+  `});
+  return new URL(url).origin==='http://127.0.0.1:8765'?route.continue():route.abort();
+ });
+ await mock.goto('http://127.0.0.1:8765/dealer.html');
+ await mock.locator('#tab-login').click();
+ await mock.locator('#login-email').fill('synthetic@example.test');
+ await mock.locator('#login-password').fill('synthetic-password');
+ await mock.locator('#login button[type=submit]').click();
+ await mock.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Unable to sign in'));
+ assert.equal(await mock.evaluate(()=>window.__mockLogin),'synthetic@example.test');
+ assert.equal(await mock.locator('#inventory').isVisible(),false);
+ await mock.locator('#tab-signup').click();
+ await mock.locator('#signup-email').fill('synthetic@example.test');
+ await mock.locator('#signup-password').fill('synthetic-password');
+ await mock.locator('#signup button[type=submit]').click();
+ await mock.waitForFunction(()=>document.querySelector('#notice').textContent.includes('email confirmation link'));
+ assert.equal(await mock.evaluate(()=>window.__mockSignup),'synthetic@example.test');
+ await mock.close();
  console.log('PASS: isolated dealer markup, keyboard skip link and narrow viewport smoke checks');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
