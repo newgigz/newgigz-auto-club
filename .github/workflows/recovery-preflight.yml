@@ -48,6 +48,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f tests/recovery/atomicity-smoke.sql
       - name: Verify incomplete recovery is rejected
         run: bash tests/recovery/contract-negative.sh
+      - name: Test dealership document readiness
+        run: node --test tests/dealer-document-readiness.test.mjs
       - name: Report scope
         run: |
           echo 'PostgreSQL preflight and synthetic atomicity smoke test only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
