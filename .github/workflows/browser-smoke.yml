@@ -1,0 +1,23 @@
+name: Browser smoke
+on:
+  push:
+    branches: [development/phase-7-recovery]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dealer-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tests" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/browser-tests/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run local-only browser checks
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/browser-server.log" 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/dealer.html >/dev/null && break; sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/browser-tests/node_modules" node tests/browser/dealer-smoke.cjs
