@@ -1,0 +1,49 @@
+name: Recovery preflight
+on:
+  push:
+    branches: [development/phase-7-recovery]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: recovery_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: synthetic-ci-only
+      PGDATABASE: recovery_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify PostgreSQL execution and rollback
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT current_setting('server_version');
+          BEGIN;
+          CREATE TABLE public.recovery_preflight_probe (id integer PRIMARY KEY);
+          INSERT INTO public.recovery_preflight_probe VALUES (1);
+          ROLLBACK;
+          DO $$ BEGIN
+            IF to_regclass('public.recovery_preflight_probe') IS NOT NULL THEN
+              RAISE EXCEPTION 'Rollback preflight failed';
+            END IF;
+          END $$;
+          SQL
+      - name: Report scope
+        run: |
+          echo 'PostgreSQL execution preflight only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
