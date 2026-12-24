@@ -2,6 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { createPhotoManager } from './dealer-photos.js';
 import { validateVehicleDraft, vinChecksumValid } from './vehicle-validation.mjs';
 import { decodeVin } from './vin-decoder.mjs';
+import { subscriptionEntitlement } from './subscription-entitlement.mjs';
 const PROJECT_URL = 'https://nxlovetjigddieykrzny.supabase.co';
 const PUBLISHABLE_KEY = 'sb_publishable_jGV44_1rCOu4IyA-ZEcjFQ_WoMWq9HJ';
 const $ = id => document.getElementById(id);
@@ -31,14 +32,14 @@ async function loadVehicles(){
  for(const v of data){const item=document.createElement('div');const p=document.createElement('p');p.textContent=`${v.year} ${v.make} ${v.model} | VIN ${v.vin} | $${Number(v.price).toLocaleString('en-US')} | ${v.status}`;item.append(p);if(v.status==='draft'){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Manage photographs';b.setAttribute('aria-label',`Manage photographs for ${v.year} ${v.make} ${v.model}, VIN ${v.vin}`);b.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)photos.open(v);});item.append(b);const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit draft details';edit.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)openDraftEditor(item,v,dealer,token);});item.append(edit);}list.append(item);}
 }
 async function render(user){
- const token=++generation; currentUser=user?.id||null;photos.close();currentDealership=null;
+ const token=++generation; currentUser=user?.id||null;photos.close();currentDealership=null;$('subscription-summary').textContent='Subscription information unavailable.';
  $('authenticated').hidden=!user;$('signup').hidden=!!user;$('login').hidden=true;$('tab-signup').hidden=!!user;$('tab-login').hidden=!!user;$('inventory').hidden=true;$('vehicle-list').replaceChildren();$('application').hidden=true;$('application-result').hidden=true;
  if(!user){setTab('login');return;}
  $('user-email').textContent=user.email||'';$('contact-email').value=user.email||'';
  const {data,error}=await supabase.from('dealerships').select('id,legal_name,city,state,status,created_at').eq('owner_user_id',user.id).maybeSingle();
  if(token!==generation)return;
  if(error){notice('Could not check your application. Please try again.');return;}
- if(data){$('application-result').hidden=false;$('application-result').textContent=`${data.legal_name} (${data.city}, ${data.state}) — ${statusLabels[data.status]||data.status}. Submitted ${new Date(data.created_at).toLocaleDateString()}.`;if(data.status==='approved'){currentDealership=data;$('inventory').hidden=false;await loadVehicles();}}else $('application').hidden=false;
+ if(data){$('application-result').hidden=false;$('application-result').textContent=`${data.legal_name} (${data.city}, ${data.state}) — ${statusLabels[data.status]||data.status}. Submitted ${new Date(data.created_at).toLocaleDateString()}.`;if(data.status==='approved'){currentDealership=data;$('inventory').hidden=false;await Promise.all([loadVehicles(),loadSubscription()]);}}else $('application').hidden=false;
 }
 $('signup').addEventListener('submit',async e=>{e.preventDefault();const email=$('signup-email').value.trim(),password=$('signup-password').value;const {error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:new URL('dealer.html',location.href).href}});notice(error?'Unable to create account. Check your details and try again.':'If this address can register, you will receive an email confirmation link. After confirming, return here and sign in.');});
 $('login').addEventListener('submit',async e=>{e.preventDefault();const {data,error}=await supabase.auth.signInWithPassword({email:$('login-email').value.trim(),password:$('login-password').value});if(error)return notice('Unable to sign in. Check your credentials and confirm your email.');notice('Signed in.');if(currentUser!==data.user.id)await render(data.user);});
@@ -117,3 +118,24 @@ function openDraftEditor(item,vehicle,dealer,token){
 }
 
 $('inventory-status-filter').addEventListener('change',()=>loadVehicles().catch(()=>vehicleNotice('Unable to load inventory.')));
+
+let subscriptionRequest=0;
+async function loadSubscription(){
+ const token=generation, dealer=currentDealership, request=++subscriptionRequest;
+ const summary=$('subscription-summary');
+ if(!dealer||dealer.status!=='approved'){summary.textContent='Subscription information unavailable.';return;}
+ const active=()=>token===generation&&request===subscriptionRequest&&currentDealership?.id===dealer.id;
+ summary.textContent='Loading subscription information...';
+ try{
+  const [sub,usage]=await Promise.all([
+   supabase.from('dealership_subscriptions').select('status,trial_started_at,trial_ends_at,trial_listing_limit,paid_started_at,paid_ends_at,paid_listing_limit').eq('dealership_id',dealer.id).maybeSingle(),
+   supabase.from('vehicles').select('id',{count:'exact',head:true}).eq('dealership_id',dealer.id).eq('status','published')
+  ]);
+  if(!active())return;
+  if(sub.error||usage.error||!sub.data||!Number.isSafeInteger(usage.count)){summary.textContent='Subscription information unavailable. Contact NEWGIGZ or refresh.';return;}
+  const result=subscriptionEntitlement(sub.data,usage.count);
+  const plan=sub.data.status==='trial'?'Founding dealership trial':sub.data.status==='active'?'Paid subscription':'Inactive subscription';
+  summary.textContent=result.eligible?plan+' | Published: '+usage.count+' / '+result.limit+' | Available: '+result.remaining+' | Ends: '+new Date(result.endsAt).toLocaleString():plan+' | '+result.reason.replaceAll('_',' ')+' | Contact NEWGIGZ for assistance.';
+ }catch{if(active())summary.textContent='Subscription information unavailable. Refresh or contact NEWGIGZ.';}
+}
+$('subscription-refresh').addEventListener('click',loadSubscription);
