@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {decodeVin} from '../vin-decoder.mjs';
+const vin='1HGCM82633A004352';
+const mock=row=>async()=>({ok:true,json:async()=>({Results:[row]})});
+test('maps matching response',async()=>{const r=await decodeVin(vin,mock({VIN:vin,Make:'HONDA',Model:'Accord',ModelYear:'2003',ErrorCode:'0'}));assert.equal(r.year,2003);assert.equal(r.make,'HONDA');assert.equal(r.warning,'');});
+test('invalid VIN never sent',async()=>{await assert.rejects(decodeVin('bad',()=>assert.fail('network called')),/17-character/);});
+test('reject mismatched VIN',async()=>assert.rejects(decodeVin(vin,mock({VIN:'other'})),/matching/));
+test('service failure',async()=>assert.rejects(decodeVin(vin,async()=>({ok:false})),/unavailable/));
+test('partial response retains warning',async()=>{const r=await decodeVin(vin,mock({VIN:vin,ErrorCode:'1',ErrorText:'Partial'}));assert.equal(r.year,null);assert.equal(r.warning,'Partial');});
