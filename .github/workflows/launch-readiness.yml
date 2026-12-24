@@ -1,0 +1,13 @@
+name: Launch readiness
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check recorded acceptance evidence
+        run: node scripts/check-launch-readiness.mjs
