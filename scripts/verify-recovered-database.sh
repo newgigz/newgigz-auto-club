@@ -11,4 +11,5 @@ psql -X -v ON_ERROR_STOP=1 -f tests/recovery/rls-baseline.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/dealer-isolation.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/owner-mutation-isolation.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/storage-baseline.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/recovery/subscription-crm-privileges.sql
 echo "Minimum schema and security checks passed; functional tests still required."
