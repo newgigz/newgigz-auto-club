@@ -15,14 +15,19 @@ let currentDealership=null, generation=0, currentUser=null;
 function setTab(tab){$('signup').hidden=tab!=='signup';$('login').hidden=tab!=='login';$('tab-signup').setAttribute('aria-pressed',String(tab==='signup'));$('tab-login').setAttribute('aria-pressed',String(tab==='login'));notice('');}
 $('tab-signup').addEventListener('click',()=>setTab('signup'));
 $('tab-login').addEventListener('click',()=>setTab('login'));
+let inventoryRequest=0;
 async function loadVehicles(){
+ const requestId=++inventoryRequest;
  const dealer=currentDealership, token=generation;
  if(!dealer||dealer.status!=='approved')return;
- const {data,error}=await supabase.from('vehicles').select('id,year,make,model,vin,price,mileage,description,status,created_at').eq('dealership_id',dealer.id).order('created_at',{ascending:false}).limit(100);
- if(token!==generation)return;
+ let query=supabase.from('vehicles').select('id,year,make,model,vin,price,mileage,description,status,created_at').eq('dealership_id',dealer.id);
+ const filter=$('inventory-status-filter').value;
+ if(['draft','pending_review','published','sold','rejected','archived'].includes(filter))query=query.eq('status',filter);
+ const {data,error}=await query.order('created_at',{ascending:false}).limit(100);
+ if(token!==generation||requestId!==inventoryRequest)return;
  const list=$('vehicle-list');list.replaceChildren();
  if(error){vehicleNotice('Unable to load vehicle inventory.');return;}
- if(!data.length){const p=document.createElement('p');p.textContent='No vehicles submitted yet.';list.append(p);return;}
+ if(!data.length){const p=document.createElement('p');p.textContent='No vehicles match this inventory filter.';list.append(p);return;}
  for(const v of data){const item=document.createElement('div');const p=document.createElement('p');p.textContent=`${v.year} ${v.make} ${v.model} | VIN ${v.vin} | $${Number(v.price).toLocaleString('en-US')} | ${v.status}`;item.append(p);if(v.status==='draft'){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Manage photographs';b.setAttribute('aria-label',`Manage photographs for ${v.year} ${v.make} ${v.model}, VIN ${v.vin}`);b.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)photos.open(v);});item.append(b);const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit draft details';edit.addEventListener('click',()=>{if(token===generation&&currentDealership?.id===dealer.id)openDraftEditor(item,v,dealer,token);});item.append(edit);}list.append(item);}
 }
 async function render(user){
@@ -110,3 +115,5 @@ function openDraftEditor(item,vehicle,dealer,token){
   finally{save.disabled=false;cancel.disabled=false;}
  });
 }
+
+$('inventory-status-filter').addEventListener('change',()=>loadVehicles().catch(()=>vehicleNotice('Unable to load inventory.')));
