@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {subscriptionEntitlement as entitlement} from '../subscription-entitlement.mjs';
+const trial={status:'trial',trial_started_at:'2026-01-31T00:00:00Z',trial_ends_at:'2026-07-31T00:00:00Z',trial_listing_limit:20};
+const now=Date.parse('2026-04-01T00:00:00Z');
+test('trial capacity',()=>assert.equal(entitlement(trial,7,now).remaining,13));
+test('full capacity',()=>assert.equal(entitlement(trial,20,now).reason,'limit_reached'));
+test('replacement releases capacity',()=>assert.equal(entitlement(trial,19,now).remaining,1));
+test('over limit clamps remaining',()=>assert.equal(entitlement(trial,21,now).remaining,0));
+test('exact start eligible',()=>assert.equal(entitlement(trial,0,Date.parse(trial.trial_started_at)).eligible,true));
+test('exact expiry ineligible',()=>assert.equal(entitlement(trial,0,Date.parse(trial.trial_ends_at)).eligible,false));
+test('future trial ineligible',()=>assert.equal(entitlement(trial,0,now-100*86400000).reason,'not_started'));
+test('invalid date fails closed',()=>assert.equal(entitlement({...trial,trial_ends_at:'bad'},0,now).eligible,false));
+test('missing subscription fails closed',()=>assert.equal(entitlement(null,0,now).eligible,false));
+test('invalid count fails closed',()=>assert.equal(entitlement(trial,-1,now).eligible,false));
+test('inactive status fails closed',()=>assert.equal(entitlement({...trial,status:'cancelled'},0,now).eligible,false));
+test('paid plan uses paid dates and limit',()=>assert.equal(entitlement({...trial,status:'active',paid_started_at:trial.trial_started_at,paid_ends_at:trial.trial_ends_at,paid_listing_limit:50},20,now).remaining,30));
