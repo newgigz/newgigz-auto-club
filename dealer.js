@@ -36,6 +36,32 @@ async function render(user){
 $('signup').addEventListener('submit',async e=>{e.preventDefault();const email=$('signup-email').value.trim(),password=$('signup-password').value;const {error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:new URL('dealer.html',location.href).href}});notice(error?'Unable to create account. Check your details and try again.':'If this address can register, you will receive an email confirmation link. After confirming, return here and sign in.');});
 $('login').addEventListener('submit',async e=>{e.preventDefault();const {data,error}=await supabase.auth.signInWithPassword({email:$('login-email').value.trim(),password:$('login-password').value});if(error)return notice('Unable to sign in. Check your credentials and confirm your email.');notice('Signed in.');if(currentUser!==data.user.id)await render(data.user);});
 $('logout').addEventListener('click',async()=>{photos.close();const {error}=await supabase.auth.signOut();if(error)return notice('Unable to sign out. Please try again.');await render(null);location.reload();});
-$('application').addEventListener('submit',async e=>{e.preventDefault();const {data:{user}}=await supabase.auth.getUser();if(!user)return notice('Please sign in first.');if(!validDealerStates.has($('dealer-state').value))return notice('Please select a valid U.S. state.');const record={owner_user_id:user.id,legal_name:$('legal-name').value.trim(),contact_name:$('contact-name').value.trim(),email:$('contact-email').value.trim(),phone:$('phone').value.trim()||null,city:$('city').value.trim(),state:$('dealer-state').value,dealer_license_number:$('license').value.trim(),status:'pending'};const {error}=await supabase.from('dealerships').insert(record);if(error)return notice(error.code==='23505'?'An application already exists for this account.':'Unable to submit your application. Please try again or contact support.');notice('Application received. NEWGIGZ will review your dealership information and license before approving listings.');if(currentUser===user.id)await render(user);});
+let applicationSubmitting=false;
+$('application').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(applicationSubmitting || $('application').hidden)return;
+ const token=generation, owner=currentUser, form=$('application'), button=form.querySelector('button[type="submit"]');
+ const record={owner_user_id:owner,legal_name:$('legal-name').value.trim(),contact_name:$('contact-name').value.trim(),email:$('contact-email').value.trim(),phone:$('phone').value.trim()||null,city:$('city').value.trim(),state:$('dealer-state').value,dealer_license_number:$('license').value.trim(),status:'pending'};
+ if(!owner)return notice('Please sign in first.');
+ if(!validDealerStates.has(record.state))return notice('Please select a valid U.S. state.');
+ if(!record.legal_name||!record.contact_name||!record.city||!record.dealer_license_number||!record.email)return notice('Complete all required dealership fields.');
+ if(!form.reportValidity())return;
+ applicationSubmitting=true;button.disabled=true;
+ try{
+  const {data,error:authError}=await supabase.auth.getUser();
+  if(token!==generation||currentUser!==owner)return;
+  if(authError||data?.user?.id!==owner)return notice('Please sign in again.');
+  const {error}=await supabase.from('dealerships').insert(record);
+  if(token!==generation||currentUser!==owner)return;
+  if(error){
+   if(error.code==='23505'){await render(data.user);return notice('An application may already exist. Check your application status before retrying.');}
+   return notice('Unable to submit your application. Please check your application status before retrying.');
+  }
+  await render(data.user);
+  notice('Application received. Submit your business formation and dealer license documents for independent verification before approval.');
+ }catch{
+  if(token===generation)notice('Submission could not be confirmed. Check your application status before retrying.');
+ }finally{applicationSubmitting=false;button.disabled=false;}
+});
 $('vehicle-form').addEventListener('submit',async e=>{e.preventDefault();if(!currentDealership||currentDealership.status!=='approved')return vehicleNotice('An approved dealership is required.');const token=generation;const vin=$('vehicle-vin').value.trim().toUpperCase();if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))return vehicleNotice('Enter a valid 17-character VIN (excluding I, O and Q).');const record={dealership_id:currentDealership.id,vin,year:Number($('vehicle-year').value),make:$('vehicle-make').value.trim(),model:$('vehicle-model').value.trim(),trim:$('vehicle-trim').value.trim()||null,mileage:Number($('vehicle-mileage').value),price:Number($('vehicle-price').value),description:$('vehicle-description').value.trim()||null,status:'draft'};const button=$('vehicle-submit');button.disabled=true;vehicleNotice('Saving draft...');try{const {error}=await supabase.from('vehicles').insert(record);if(token!==generation)return;if(error)return vehicleNotice('Unable to save draft. Check the vehicle details and dealership approval status.');$('vehicle-form').reset();vehicleNotice('Draft saved successfully. It is not published. Select Manage photographs to add images.');await loadVehicles();}finally{button.disabled=false;}});
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){render(null);return;}if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='USER_UPDATED'){setTimeout(()=>{if(event==='INITIAL_SESSION'||currentUser!==(session?.user?.id||null))render(session?.user||null).catch(()=>notice('Unable to load account.'));},0);}});
