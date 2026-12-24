@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planTrialReminder as trial,planPromotion as promo} from '../campaign-planner.mjs';
+const now=Date.parse('2026-12-24T00:00:00Z'), day=86400000;
+const sub={id:'trial-a',status:'trial',trial_started_at:'2026-07-01T00:00:00Z',trial_ends_at:new Date(now+7*day).toISOString()};
+const recipient={id:'buyer-a',email:'buyer@example.test',emailVerified:true,marketingConsent:true,suppressed:false,unsubscribed:false,hardBounced:false,complaint:false,consentAt:'2026-12-23T00:00:00Z',noticeVersion:'v1'};
+const campaign={id:'campaign-a',status:'approved'};
+test('seven day reminder',()=>assert.equal(trial(sub,now).days,7));
+test('stable reminder key',()=>assert.equal(trial(sub,now).key,trial(sub,now+1000).key));
+test('expired trial excluded',()=>assert.equal(trial(sub,now+7*day),null));
+test('paid plan excluded',()=>assert.equal(trial({...sub,status:'active'},now),null));
+test('non reminder day excluded',()=>assert.equal(trial(sub,now-day),null));
+test('future trial excluded',()=>assert.equal(trial({...sub,trial_started_at:new Date(now+day).toISOString()},now),null));
+test('approved promotion',()=>assert.ok(promo(campaign,recipient,now)));
+test('draft campaign excluded',()=>assert.equal(promo({...campaign,status:'draft'},recipient,now),null));
+test('unsubscribe excluded',()=>assert.equal(promo(campaign,{...recipient,unsubscribed:true},now),null));
+test('stable promotion key',()=>assert.equal(promo(campaign,recipient,now).key,promo(campaign,recipient,now+1000).key));
