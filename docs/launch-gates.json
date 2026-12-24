@@ -1,0 +1,54 @@
+{
+  "gates": [
+    {
+      "id": "schema_recovery",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "database_security",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "dealer_verification",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "inventory_publication",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "subscription_entitlement",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "buyer_inquiry_privacy",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "backup_restore",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "browser_end_to_end",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "accessibility",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "deployment_rollback",
+      "status": "pending",
+      "evidence": null
+    }
+  ]
+}
