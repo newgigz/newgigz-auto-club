@@ -1,3 +1,4 @@
+import { subscriptionEntitlement } from './subscription-entitlement.mjs';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 // Use only the browser-safe publishable key for THIS Auto Club Supabase project.
 // Never put a service_role or sb_secret_ key in browser code.
@@ -10,7 +11,7 @@ const client = configured ? createClient(PROJECT_URL, PUBLISHABLE_KEY) : null;
 if (!configured) notice('Setup needed: add your Supabase publishable key to admin.js before uploading.');
 function node(tag, text, className) { const n = document.createElement(tag); if (text !== undefined) n.textContent = String(text ?? ''); if(className)n.className=className;return n; }
 function detail(parent, label, value) { const d=node('div');d.append(node('strong',label),node('span',value ?? 'Not supplied'));parent.append(d); }
-function setLoggedIn(user) { el('login-panel').hidden=!!user;el('dashboard').hidden=!user; if(user)el('admin-email').textContent=user.email||''; }
+function setLoggedIn(user) { el('login-panel').hidden=!!user;el('dashboard').hidden=!user; if(user)el('admin-email').textContent=user.email||'';else{el('admin-email').textContent='';el('dashboard').querySelectorAll('[role=status]').forEach(n=>{if(n.textContent.startsWith('Subscription:'))n.textContent='Subscription details not loaded.';});} }
 async function refresh() {
   if(!client)return;
   const {data,error}=await client.from('dealerships').select('id,legal_name,contact_name,email,phone,city,state,dealer_license_number,status,created_at').order('created_at',{ascending:false}).limit(100);
@@ -21,7 +22,7 @@ async function refresh() {
     const card=node('article',undefined,'application');
     card.append(node('h3',d.legal_name),node('span',d.status,'pill'));
     const meta=node('div',undefined,'meta');
-    detail(meta,'Contact',d.contact_name);detail(meta,'Email',d.email);detail(meta,'Phone',d.phone);detail(meta,'City / State',[d.city,d.state].filter(Boolean).join(', '));detail(meta,'License number',d.dealer_license_number);detail(meta,'Submitted',new Date(d.created_at).toLocaleString());card.append(meta);
+    detail(meta,'Contact',d.contact_name);detail(meta,'Email',d.email);detail(meta,'Phone',d.phone);detail(meta,'City / State',[d.city,d.state].filter(Boolean).join(', '));detail(meta,'License number',d.dealer_license_number);detail(meta,'Submitted',new Date(d.created_at).toLocaleString());card.append(meta);const subscriptionInfo=node('p','Subscription details not loaded.');subscriptionInfo.setAttribute('role','status');const subscriptionButton=node('button','View subscription','secondary');subscriptionButton.type='button';subscriptionButton.onclick=()=>showSubscription(d.id,subscriptionInfo,subscriptionButton);card.append(subscriptionButton,subscriptionInfo);
     const verify=node('div',undefined,'verify');const checkbox=node('input');checkbox.type='checkbox';checkbox.id='verified-'+d.id;
     const label=node('label','I independently verified this dealership’s active license and legal identity. This is not a test application.');label.htmlFor=checkbox.id;verify.append(checkbox,label);card.append(verify);
     const notesBox=node('div',undefined,'review-notes');const notesLabel=node('label','Review notes (required for every decision)');const notes=node('textarea');notes.id='notes-'+d.id;notes.maxLength=2000;notes.placeholder='Document the verification source and date, or explain the rejection / suspension.';notesLabel.htmlFor=notes.id;notesBox.append(notesLabel,notes);card.append(notesBox);
@@ -49,3 +50,22 @@ el('login').addEventListener('submit',async(e)=>{e.preventDefault();if(!client)r
 el('refresh').addEventListener('click',refresh);
 el('logout').addEventListener('click',async()=>{if(client)await client.auth.signOut();setLoggedIn(null);notice('Signed out.');});
 if(client)checkAccess();
+
+async function showSubscription(dealerId, output, button){
+ if(button.disabled)return;
+ button.disabled=true;output.textContent='Loading subscription...';
+ try{
+  const auth=await client.auth.getUser(), role=await client.rpc('is_auto_club_admin');
+  if(auth.error||!auth.data?.user||role.error||role.data!==true)throw Error('Unauthorized');
+  const [sub,usage]=await Promise.all([
+   client.from('dealership_subscriptions').select('status,trial_started_at,trial_ends_at,trial_listing_limit,paid_started_at,paid_ends_at,paid_listing_limit').eq('dealership_id',dealerId).maybeSingle(),
+   client.from('vehicles').select('id',{count:'exact',head:true}).eq('dealership_id',dealerId).eq('status','published')
+  ]);
+  const latest=await client.auth.getUser();
+  if(!output.isConnected||el('dashboard').hidden||latest.error||latest.data?.user?.id!==auth.data.user.id)return;
+  if(sub.error||usage.error||!sub.data||!Number.isSafeInteger(usage.count))throw Error('Unavailable');
+  const result=subscriptionEntitlement(sub.data,usage.count);
+  output.textContent='Subscription: '+sub.data.status+' | Published: '+usage.count+' | '+(result.eligible?'Limit: '+result.limit+' | Remaining: '+result.remaining+' | Ends: '+new Date(result.endsAt).toLocaleString():result.reason.replaceAll('_',' '));
+ }catch{if(output.isConnected&&!el('dashboard').hidden)output.textContent='Subscription information unavailable. Check administrator permissions.';}
+ finally{button.disabled=false;}
+}
