@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {geographicDemand as g} from '../geographic-demand.mjs';
+const a={state:'GA',inquiries:40,publishedVehicles:10,coverageComplete:true};
+test('ratio',()=>assert.equal(g([a])[0].inquiriesPerListing,4));
+test('rank',()=>assert.equal(g([a,{...a,state:'TX',inquiries:80}])[0].state,'TX'));
+test('small demand',()=>assert.equal(g([{...a,inquiries:19}])[0].inquiriesPerListing,null));
+test('small supply',()=>assert.equal(g([{...a,publishedVehicles:4}])[0].inquiriesPerListing,null));
+test('zero supply',()=>assert.equal(g([{...a,publishedVehicles:0}])[0].inquiriesPerListing,null));
+test('unknown coverage',()=>assert.deepEqual(g([{...a,coverageComplete:undefined}]),[]));
+test('invalid state',()=>assert.deepEqual(g([{...a,state:'XX'}]),[]));
+test('duplicate state excluded',()=>assert.deepEqual(g([a,a]),[]));
+test('invalid count',()=>assert.deepEqual(g([{...a,inquiries:-1}]),[]));
+test('missing data',()=>assert.deepEqual(g([]),[]));
