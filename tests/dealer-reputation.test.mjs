@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateReview,reputationSummary} from '../dealer-reputation.mjs';
+const valid={id:'a',status:'approved',verifiedInteraction:true,rating:5};
+test('valid review',()=>assert.equal(validateReview({rating:5,body:'Helpful dealership.'}).data.rating,5));
+for(const rating of [0,6,2.5,'5',null])test('invalid rating '+rating,()=>assert.ok(validateReview({rating,body:'Helpful dealership.'}).error));
+test('short review rejected',()=>assert.ok(validateReview({rating:4,body:'ok'}).error));
+test('long review rejected',()=>assert.ok(validateReview({rating:4,body:'x'.repeat(2001)}).error));
+test('empty reputation has no rating',()=>assert.equal(reputationSummary([]).average,null));
+test('approved verified reviews only',()=>assert.equal(reputationSummary([valid,{...valid,id:'b',status:'pending'},{...valid,id:'c',verifiedInteraction:false}]).count,1));
+test('duplicate excluded',()=>assert.equal(reputationSummary([valid,valid]).count,1));
+test('average and distribution',()=>assert.deepEqual(reputationSummary([valid,{...valid,id:'b',rating:3}]),{count:2,average:4,distribution:[0,0,1,0,1]}));
