@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { documentsReady } from '../dealer-document-readiness.mjs';
+const doc = (type, overrides={}) => ({document_type:type,is_current:true,review_status:'verified',verified_at:'2026-01-01T00:00:00Z',verified_by:'synthetic-admin',...overrides});
+const formation=doc('formation'), license=doc('dealer_license');
+test('both verified current documents required',()=>assert.equal(documentsReady([formation,license]),true));
+test('missing license blocked',()=>assert.equal(documentsReady([formation]),false));
+test('duplicate current license blocked',()=>assert.equal(documentsReady([formation,license,license]),false));
+test('pending license blocked',()=>assert.equal(documentsReady([formation,doc('dealer_license',{review_status:'pending'})]),false));
+test('missing verifier blocked',()=>assert.equal(documentsReady([formation,doc('dealer_license',{verified_by:null})]),false));
+test('missing timestamp blocked',()=>assert.equal(documentsReady([formation,doc('dealer_license',{verified_at:null})]),false));
+test('historical document does not block current verified documents',()=>assert.equal(documentsReady([formation,license,doc('dealer_license',{is_current:false,review_status:'rejected'})]),true));
+test('missing data blocked',()=>assert.equal(documentsReady(null),false));
