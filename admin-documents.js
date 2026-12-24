@@ -6,6 +6,8 @@ const client = createClient(
     'sb_publishable_jGV44_1rCOu4IyA-ZEcjFQ_WoMWq9HJ'
 );
 
+import { documentsReady } from './dealer-document-readiness.mjs';
+
 const BUCKET = 'dealer-verification';
 
 const TYPES = [
@@ -495,19 +497,7 @@ async function refresh() {
             continue;
         }
 
-        const currentDocs = (docs || []).filter(
-            doc => doc.is_current
-        );
-
-        const ready = TYPES.every(([type]) =>
-            currentDocs.filter(doc => doc.document_type === type).length === 1 &&
-            currentDocs.some(doc =>
-                doc.document_type === type &&
-                doc.review_status === 'verified' &&
-                doc.verified_at &&
-                doc.verified_by
-            )
-        );
+        const ready = documentsReady(docs, TYPES.map(([type]) => type));
 
         card.append(
             txt(
