@@ -8,10 +8,12 @@ DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM newgigz_internal.system_execution_context) OR EXISTS (SELECT 1 FROM newgigz_internal.system_identities WHERE is_active) THEN RAISE EXCEPTION 'Unsafe scheduler baseline'; END IF;
 END $$;
 SELECT set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-UPDATE public.dealer_authority_verification_methods SET next_review_at=clock_timestamp()-interval '1 second' WHERE method_code='RPC_COMMIT_TEST' AND is_enabled;
--- The method update may be rejected by existing review guards; if so, prepare a future deadline and wait instead.
+UPDATE public.dealer_authority_verification_methods SET next_review_at=clock_timestamp()+interval '20 seconds' WHERE method_code='RPC_COMMIT_TEST' AND is_enabled;
+-- Use a future deadline, then wait for natural expiration without bypassing guards.
+SELECT pg_sleep(21);
 CREATE TEMP TABLE recovery_methods AS SELECT * FROM public.dealer_authority_verification_methods;
 CREATE TEMP TABLE recovery_audit AS SELECT * FROM public.dealer_authority_operational_audit;
+CREATE TEMP TABLE recovery_contacts AS SELECT * FROM public.dealer_authority_contacts;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM recovery_methods WHERE method_code='RPC_COMMIT_TEST' AND is_enabled AND next_review_at<=clock_timestamp()) THEN RAISE EXCEPTION 'Expired enabled synthetic method required'; END IF; END $$;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
@@ -26,6 +28,7 @@ RESET ROLE;
 DO $$ BEGIN
  IF EXISTS ((SELECT * FROM public.dealer_authority_verification_methods EXCEPT SELECT * FROM recovery_methods) UNION ALL (SELECT * FROM recovery_methods EXCEPT SELECT * FROM public.dealer_authority_verification_methods)) THEN RAISE EXCEPTION 'Method rollback failed'; END IF;
  IF EXISTS ((SELECT * FROM public.dealer_authority_operational_audit EXCEPT SELECT * FROM recovery_audit) UNION ALL (SELECT * FROM recovery_audit EXCEPT SELECT * FROM public.dealer_authority_operational_audit)) THEN RAISE EXCEPTION 'Audit rollback failed'; END IF;
+ IF EXISTS ((SELECT * FROM public.dealer_authority_contacts EXCEPT SELECT * FROM recovery_contacts) UNION ALL (SELECT * FROM recovery_contacts EXCEPT SELECT * FROM public.dealer_authority_contacts)) THEN RAISE EXCEPTION 'Contact rollback failed'; END IF;
  IF EXISTS (SELECT 1 FROM newgigz_internal.system_execution_context) THEN RAISE EXCEPTION 'Context cleanup failed'; END IF;
 END $$;
 DROP TRIGGER zz_recovery_injected_failure ON public.dealer_authority_operational_audit;
