@@ -44,6 +44,8 @@ jobs:
             END IF;
           END $$;
           SQL
+      - name: Verify synthetic failure recovery
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/recovery/atomicity-smoke.sql
       - name: Report scope
         run: |
-          echo 'PostgreSQL execution preflight only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PostgreSQL preflight and synthetic atomicity smoke test only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
