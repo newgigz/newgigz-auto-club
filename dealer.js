@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { createPhotoManager } from './dealer-photos.js';
 import { validateVehicleDraft, vinChecksumValid } from './vehicle-validation.mjs';
+import { decodeVin } from './vin-decoder.mjs';
 const PROJECT_URL = 'https://nxlovetjigddieykrzny.supabase.co';
 const PUBLISHABLE_KEY = 'sb_publishable_jGV44_1rCOu4IyA-ZEcjFQ_WoMWq9HJ';
 const $ = id => document.getElementById(id);
@@ -66,3 +67,18 @@ $('application').addEventListener('submit',async e=>{
 });
 $('vehicle-form').addEventListener('submit',async e=>{e.preventDefault();if($('vehicle-submit').disabled)return;if(!currentDealership||currentDealership.status!=='approved')return vehicleNotice('An approved dealership is required.');const token=generation;const vin=$('vehicle-vin').value.trim().toUpperCase();const validation=validateVehicleDraft({vin,year:$('vehicle-year').value,make:$('vehicle-make').value,model:$('vehicle-model').value,mileage:$('vehicle-mileage').value,price:$('vehicle-price').value});if(validation)return vehicleNotice(validation);if(!vinChecksumValid(vin)&&!window.confirm('This VIN does not match the North American check digit rule. Check the VIN against the vehicle documents. Some imported vehicles use different rules. Save as an unpublished draft anyway?'))return vehicleNotice('Check the VIN before saving.');if(!$('vehicle-form').reportValidity())return;const record={dealership_id:currentDealership.id,vin,year:Number($('vehicle-year').value),make:$('vehicle-make').value.trim(),model:$('vehicle-model').value.trim(),trim:$('vehicle-trim').value.trim()||null,mileage:Number($('vehicle-mileage').value),price:Number($('vehicle-price').value),description:$('vehicle-description').value.trim()||null,status:'draft'};const button=$('vehicle-submit');button.disabled=true;vehicleNotice('Saving draft...');try{const {error}=await supabase.from('vehicles').insert(record);if(token!==generation)return;if(error)return vehicleNotice('Unable to save draft. Check the vehicle details and dealership approval status.');$('vehicle-form').reset();vehicleNotice('Draft saved successfully. It is not published. Select Manage photographs to add images.');await loadVehicles();}finally{button.disabled=false;}});
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){render(null);return;}if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='USER_UPDATED'){setTimeout(()=>{if(event==='INITIAL_SESSION'||currentUser!==(session?.user?.id||null))render(session?.user||null).catch(()=>notice('Unable to load account.'));},0);}});
+
+$('decode-vin').addEventListener('click',async()=>{
+ if(!currentDealership||currentDealership.status!=='approved')return;
+ const token=generation, vin=$('vehicle-vin').value.trim().toUpperCase(), button=$('decode-vin'), status=$('decode-notice');
+ if(button.disabled)return;
+ button.disabled=true;status.textContent='Retrieving vehicle information...';
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const result=await decodeVin(vin,globalThis.fetch,controller.signal);
+  if(token!==generation||$('vehicle-vin').value.trim().toUpperCase()!==vin)return;
+  for(const [id,value] of [['vehicle-make',result.make],['vehicle-model',result.model],['vehicle-year',result.year]])if(value&&!$(id).value.trim())$(id).value=value;
+  status.textContent='Review returned information before saving. '+[result.manufacturer,result.bodyClass,result.warning].filter(Boolean).join(' | ');
+ }catch{if(token===generation)status.textContent='VIN information unavailable. Enter vehicle details manually.';}
+ finally{clearTimeout(timer);button.disabled=false;}
+});
