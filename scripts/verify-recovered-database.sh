@@ -8,4 +8,5 @@ cd "$(dirname "$0")/.."
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/schema-contract.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/application-security.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/recovery/rls-baseline.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/recovery/dealer-isolation.sql
 echo "Minimum schema and security checks passed; functional tests still required."
