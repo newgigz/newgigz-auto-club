@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {vehicleStructuredData as s,serializeStructuredData as serialize} from '../listing-seo.mjs';
+const v={status:'published',dealershipStatus:'approved',make:'Honda',model:'Odyssey',year:2014,priceCents:850000,currency:'USD'},url='https://example.test/vehicle/1';
+test('valid listing',()=>assert.equal(s(v,url).offers.price,'8500.00'));
+for(const status of ['draft','pending_review','rejected','sold','archived'])test('exclude '+status,()=>assert.equal(s({...v,status},url),null));
+test('unapproved dealer',()=>assert.equal(s({...v,dealershipStatus:'pending'},url),null));
+test('invalid price',()=>assert.equal(s({...v,priceCents:-1},url),null));
+test('insecure URL',()=>assert.equal(s(v,'http://example.test'),null));
+test('query URL excluded',()=>assert.equal(s(v,url+'?token=x'),null));
+test('script closing escaped',()=>assert.equal(serialize({name:'</script>'}).includes('<'),false));
+test('no private fields',()=>assert.equal('email' in s({...v,email:'private@example.test'},url),false));
