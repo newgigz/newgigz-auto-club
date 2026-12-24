@@ -1,3 +1,11 @@
+export function vinChecksumValid(value) {
+ const vin=String(value??'').trim().toUpperCase();
+ if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))return false;
+ const weights=[8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+ const letters={A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9};
+ const remainder=[...vin].reduce((sum,c,i)=>sum+weights[i]*(letters[c]??Number(c)),0)%11;
+ return vin[8]===(remainder===10?'X':String(remainder));
+}
 export function validateVehicleDraft(input) {
  const vin=String(input.vin??'').trim().toUpperCase();
  if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))return 'Enter a valid 17-character VIN (excluding I, O and Q).';
