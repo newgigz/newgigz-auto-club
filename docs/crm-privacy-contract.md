@@ -1,0 +1,11 @@
+# CRM privacy and authorization contract (proposed)
+- No anonymous read, update or delete of buyer inquiries. No direct anonymous insert; use a validated rate-limited server endpoint with abuse controls.
+- Resolve dealership from a currently published vehicle on the server; reject caller-supplied dealership routing. Persist immutable recipient identity at submission, subject to schema review.
+- Require explicit inquiry-sharing consent. Record server timestamp and notice version. Marketing consent is independent, optional and false by default.
+- Authorize every read and status change against current authenticated identity, approved dealership ownership or explicitly authorized administrator role. Never rely on browser filters as security.
+- Limit returned fields to necessary contact and inquiry information; avoid personal data in logs, analytics and public exports.
+- Record lead status changes with actor, timestamp, previous and new status. Do not permit changes to original consent evidence through lead editing.
+- Provide marketing opt-out independent of inquiry follow-up. Enforce suppression server-side before promotional sends; do not silently re-enroll.
+- Establish approved retention and deletion policy before launch; restrict exports, support access and deletion requests, and preserve only legally necessary records.
+- Test anonymous access, cross-dealer access, suspended dealership, stale session, forged vehicle routing, duplicate submission, consent omission, opt-out and audit integrity in isolated infrastructure.
+- Do not deploy grants or migrations until existing schema and policies are recovered and tested. No real buyer records in test fixtures.
