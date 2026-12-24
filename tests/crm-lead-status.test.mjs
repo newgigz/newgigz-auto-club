@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {leadTransitions,leadMetrics} from '../crm-lead-status.mjs';
+test('new lead cannot jump to won',()=>assert.equal(leadTransitions('new').includes('closed_won'),false));
+test('qualified can convert',()=>assert.ok(leadTransitions('qualified').includes('closed_won')));
+test('closed lead terminal',()=>assert.deepEqual(leadTransitions('closed_won'),[]));
+test('unknown status denied',()=>assert.deepEqual(leadTransitions('constructor'),[]));
+test('empty conversion undefined',()=>assert.equal(leadMetrics([]).closedConversionRate,null));
+test('closed conversion denominator',()=>assert.equal(leadMetrics([{status:'closed_won'},{status:'closed_lost'},{status:'new'}]).closedConversionRate,.5));
+test('unknown records not counted as open',()=>assert.equal(leadMetrics([{status:'unknown'}]).open,0));
+test('open pipeline count',()=>assert.equal(leadMetrics([{status:'new'},{status:'appointment'}]).open,2));
