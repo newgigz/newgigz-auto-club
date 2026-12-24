@@ -63,6 +63,14 @@ if (dashboard) dashboard.append(root);
 
 let request = 0;
 let busy = false;
+let refreshAfterReview = false;
+
+function invalidateReviewPanel() {
+    ++request;
+    root.hidden = true;
+    root.querySelector('#doc-review-list').replaceChildren();
+    msg('');
+}
 
 const msg = value => {
     root.querySelector('#doc-review-notice').textContent = value;
@@ -312,6 +320,7 @@ function reviewControls(doc, dealer, label) {
             }
 
             busy = false;
+            refreshAfterReview = false;
             await refresh();
 
         } catch (error) {
@@ -319,6 +328,10 @@ function reviewControls(doc, dealer, label) {
         } finally {
             busy = false;
             setDisabled(false);
+            if (refreshAfterReview) {
+                refreshAfterReview = false;
+                refresh().catch(() => msg('Unable to refresh document reviews.'));
+            }
         }
     }
 
@@ -535,6 +548,11 @@ root.querySelector('#doc-review-refresh')
     });
 
 client.auth.onAuthStateChange(() => {
+    invalidateReviewPanel();
+    if (busy) {
+        refreshAfterReview = true;
+        return;
+    }
     setTimeout(() => {
         refresh().catch(
             () => msg('Unable to load document reviews.')
