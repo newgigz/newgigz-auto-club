@@ -52,6 +52,7 @@ jobs:
         run: |
           node --input-type=module --check < admin-documents.js
           node --input-type=module --check < dealer.js
+          node --input-type=module --check < admin.js
       - name: Test dealership document readiness
         run: node --test tests/dealer-document-readiness.test.mjs tests/vehicle-validation.test.mjs tests/vin-decoder.test.mjs tests/inventory-lifecycle.test.mjs tests/subscription-entitlement.test.mjs
       - name: Report scope
