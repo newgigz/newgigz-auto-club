@@ -35,11 +35,11 @@ const assert = require('node:assert/strict');
  await mock.route('**/*',route=>{
   const url=route.request().url();
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
-   export function createClient(){return {storage:{from(){return {}; }},auth:{
+   export function createClient(){return {from(table){if(table!=='dealerships')throw Error('Unexpected mock table '+table);return {select(){return this;},eq(column,value){if(column!=='owner_user_id'||value!=='22222222-2222-4222-8222-222222222222')throw Error('Unexpected owner scope');return this;},async maybeSingle(){return {data:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',legal_name:'Synthetic Motors',city:'Atlanta',state:'GA',status:'pending',created_at:'2026-01-01T00:00:00Z'},error:null};}};},storage:{from(){return {}; }},auth:{
     onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}};},
     async getUser(){return {data:{user:null},error:null};},
     async signUp(args){window.__mockSignup=args.email;return {data:{},error:null};},
-    async signInWithPassword(args){window.__mockLogin=args.email;return {data:{},error:{message:'synthetic invalid credentials'}};}
+    async signInWithPassword(args){window.__mockLogin=args.email;if(args.password==='synthetic-valid-password')return {data:{user:{id:'22222222-2222-4222-8222-222222222222',email:args.email}},error:null};return {data:{},error:{message:'synthetic invalid credentials'}};}
    }};}
   `});
   return new URL(url).origin==='http://127.0.0.1:8765'?route.continue():route.abort();
@@ -59,6 +59,15 @@ const assert = require('node:assert/strict');
  await mock.locator('#signup button[type=submit]').click();
  await mock.waitForFunction(()=>document.querySelector('#notice').textContent.includes('email confirmation link'));
  assert.equal(await mock.evaluate(()=>window.__mockSignup),'synthetic@example.test');
+ await mock.locator('#tab-login').click();
+ await mock.locator('#login-email').fill('synthetic@example.test');
+ await mock.locator('#login-password').fill('synthetic-valid-password');
+ await mock.locator('#login button[type=submit]').click();
+ await mock.waitForFunction(()=>document.querySelector('#application-result').textContent.includes('Pending review')&&!document.querySelector('#application-result').hidden);
+ assert.equal(await mock.locator('#authenticated').isVisible(),true);
+ assert.equal(await mock.locator('#user-email').textContent(),'synthetic@example.test');
+ assert.equal(await mock.locator('#inventory').isVisible(),false);
+ assert.equal(await mock.locator('#application').isVisible(),false);
  assert.deepEqual(pageErrors,[]);
  await mock.close();
  console.log('PASS: isolated dealer markup, keyboard skip link and narrow viewport smoke checks');
