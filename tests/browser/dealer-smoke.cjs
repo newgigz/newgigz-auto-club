@@ -34,6 +34,7 @@ const assert = require('node:assert/strict');
  mock.on('pageerror',error=>{pageErrors.push(error.message);console.error('Mock page error:',error.message);});
  await mock.route('**/*',route=>{
   const url=route.request().url();
+  if(url==='https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/1HGCM82633A004352?format=json')return route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({Results:[{VIN:'1HGCM82633A004352',Make:'HONDA',Model:'Accord',ModelYear:'2003',Manufacturer:'Synthetic manufacturer',BodyClass:'Sedan',ErrorCode:'0'}]})});
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
    export function createClient(){return {from(table){if(table==='dealership_subscriptions'||table==='vehicles'){let countOnly=false,vinFilter=null,statusFilter=null,updateValues=null,scopes={};return {select(columns,options){countOnly=options?.head===true;return this;},eq(column,value){scopes[column]=value;if(column==='vin')vinFilter=value;if(column==='status')statusFilter=value;if(column==='dealership_id'&&value!=='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')throw Error('Unexpected dealership scope');return this;},order(){return this;},async range(){return {data:window.__mockDraft&&(!statusFilter||window.__mockDraft.status===statusFilter)?[{id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',...window.__mockDraft}]:[],error:null};},async limit(){return {data:window.__mockDraft?.vin===vinFilter?[{id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'}]:[],error:null};},async insert(record){if(table!=='vehicles'||record.status!=='draft'||record.dealership_id!=='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')throw Error('Unexpected draft write');window.__mockDraft=record;window.__mockWrites=(window.__mockWrites||0)+1;return {error:null};},update(values){updateValues=values;return this;},async maybeSingle(){if(updateValues){if(table!=='vehicles'||scopes.id!=='cccccccc-cccc-4ccc-8ccc-cccccccccccc'||scopes.dealership_id!=='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'||scopes.status!=='draft')throw Error('Unsafe draft update scope');window.__mockDraft={...window.__mockDraft,...updateValues};return {data:{id:scopes.id},error:null};}return {data:{status:'trial',trial_started_at:new Date(Date.now()-86400000).toISOString(),trial_ends_at:new Date(Date.now()+150*86400000).toISOString(),trial_listing_limit:20},error:null};},then(resolve,reject){return Promise.resolve(countOnly?{count:3,error:null}:{data:[],error:null}).then(resolve,reject);}};}if(table!=='dealerships')throw Error('Unexpected mock table '+table);return {select(){return this;},eq(column,value){if(column!=='owner_user_id'||value!=='22222222-2222-4222-8222-222222222222')throw Error('Unexpected owner scope');return this;},async maybeSingle(){return {data:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',legal_name:'Synthetic Motors',city:'Atlanta',state:'GA',status:location.search.includes('approved')?'approved':'pending',created_at:'2026-01-01T00:00:00Z'},error:null};}};},storage:{from(){return {}; }},auth:{
     onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}};},
@@ -106,6 +107,20 @@ const assert = require('node:assert/strict');
  await mock.waitForFunction(()=>document.querySelector('#vehicle-list').textContent.includes('No vehicles match'));
  await mock.locator('#inventory-status-filter').selectOption('draft');
  await mock.waitForFunction(()=>document.querySelector('#vehicle-list').textContent.includes('2003 Honda Accord'));
+ await mock.locator('#vehicle-vin').fill('1HGCM82633A004352');
+ await mock.locator('#vehicle-make').fill('Manual make');
+ await mock.locator('#vehicle-model').fill('');
+ await mock.locator('#vehicle-year').fill('');
+ await mock.locator('#decode-vin').click();
+ await mock.waitForFunction(()=>document.querySelector('#decode-notice').textContent.includes('Review returned information'));
+ assert.equal(await mock.locator('#vehicle-make').inputValue(),'Manual make');
+ assert.equal(await mock.locator('#vehicle-model').inputValue(),'Accord');
+ assert.equal(await mock.locator('#vehicle-year').inputValue(),'2003');
+ await mock.locator('#vehicle-vin').fill('1HGCM82633A004353');
+ await mock.locator('#decode-vin').click();
+ await mock.waitForFunction(()=>document.querySelector('#decode-notice').textContent.includes('Enter vehicle details manually'));
+ assert.equal(await mock.locator('#vehicle-make').inputValue(),'Manual make');
+ assert.equal(await mock.evaluate(()=>window.__mockWrites),1);
  assert.deepEqual(pageErrors,[]);
  await mock.close();
  console.log('PASS: isolated dealer markup, keyboard skip link and narrow viewport smoke checks');
