@@ -35,7 +35,7 @@ const assert = require('node:assert/strict');
  await mock.route('**/*',route=>{
   const url=route.request().url();
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
-   export function createClient(){return {auth:{
+   export function createClient(){return {storage:{from(){return {}; }},auth:{
     onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}};},
     async getUser(){return {data:{user:null},error:null};},
     async signUp(args){window.__mockSignup=args.email;return {data:{},error:null};},
