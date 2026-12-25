@@ -94,7 +94,7 @@ const assert = require('node:assert/strict');
  await mock.waitForFunction(()=>document.querySelector('#vehicle-notice').textContent.includes('VIN already exists'));
  assert.equal(await mock.evaluate(()=>window.__mockWrites),1);
  await mock.getByRole('button',{name:'Edit draft details'}).click();
- await mock.getByLabel('Asking price (USD)').fill('4750');
+ await mock.locator('#vehicle-list').getByLabel('Asking price (USD)').fill('4750');
  await mock.locator('#vehicle-list').getByLabel('Mileage',{exact:true}).fill('121000');
  await mock.locator('#vehicle-list').getByLabel('Description').fill('Synthetic updated draft');
  await mock.getByRole('button',{name:'Save draft changes'}).click();
