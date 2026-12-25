@@ -11,10 +11,17 @@ const client = configured ? createClient(PROJECT_URL, PUBLISHABLE_KEY) : null;
 if (!configured) notice('Setup needed: add your Supabase publishable key to admin.js before uploading.');
 function node(tag, text, className) { const n = document.createElement(tag); if (text !== undefined) n.textContent = String(text ?? ''); if(className)n.className=className;return n; }
 function detail(parent, label, value) { const d=node('div');d.append(node('strong',label),node('span',value ?? 'Not supplied'));parent.append(d); }
-function setLoggedIn(user) { el('login-panel').hidden=!!user;el('dashboard').hidden=!user; if(user)el('admin-email').textContent=user.email||'';else{el('admin-email').textContent='';el('dashboard').querySelectorAll('[role=status]').forEach(n=>{if(n.textContent.startsWith('Subscription:'))n.textContent='Subscription details not loaded.';});} }
+let accessGeneration=0, adminUserId=null, refreshSequence=0;
+function setLoggedIn(user) { adminUserId=user?.id||null;el('login-panel').hidden=!!user;el('dashboard').hidden=!user; if(user)el('admin-email').textContent=user.email||'';else{el('admin-email').textContent='';el('applications').replaceChildren();el('dashboard').querySelectorAll('[role=status]').forEach(n=>{if(n.textContent.startsWith('Subscription:'))n.textContent='Subscription details not loaded.';});} }
 async function refresh() {
-  if(!client)return;
+  if(!client||!adminUserId)return;
+  const token=accessGeneration, request=++refreshSequence, owner=adminUserId;
+  const active=()=>token===accessGeneration&&request===refreshSequence&&owner===adminUserId;
+  const auth=await client.auth.getUser(), role=await client.rpc('is_auto_club_admin');
+  if(!active())return;
+  if(auth.error||auth.data?.user?.id!==owner||role.error||role.data!==true){accessGeneration++;setLoggedIn(null);notice('Administrator authorization could not be confirmed.');return;}
   const {data,error}=await client.from('dealerships').select('id,legal_name,contact_name,email,phone,city,state,dealer_license_number,status,created_at').order('created_at',{ascending:false}).limit(100);
+  if(!active())return;
   if(error){notice('Unable to load applications. Check administrator permissions.');return;}
   const list=el('applications');list.replaceChildren();
   if(!data.length){list.append(node('p','No applications found.'));return;}
@@ -36,7 +43,11 @@ async function refresh() {
         if(status==='approved'&&!checkbox.checked){notice('Independent license verification is required before approval.');return;}
         if(!confirm(`Change ${d.legal_name} to ${status}? This decision will be recorded.`))return;
         for(const [b] of buttons)b.disabled=true;
+        const auth=await client.auth.getUser(), role=await client.rpc('is_auto_club_admin');
+        if(!active())return;
+        if(auth.error||auth.data?.user?.id!==owner||role.error||role.data!==true){accessGeneration++;setLoggedIn(null);notice('Administrator authorization could not be confirmed.');return;}
         const {error}=await client.rpc('review_dealership',{p_dealership_id:d.id,p_status:status,p_license_verified:checkbox.checked,p_review_notes:reviewNotes});
+        if(!active())return;
         if(error){notice(`Update failed: ${error.message}`);updateButtons();return;}
         notice(`Decision recorded: ${d.legal_name} changed to ${status}.`);await refresh();
       });actions.append(btn);
@@ -45,11 +56,11 @@ async function refresh() {
     card.append(actions);list.append(card);
   }
 }
-async function checkAccess(){if(!client)return;const {data:{user},error}=await client.auth.getUser();if(error||!user){setLoggedIn(null);return;}const {data,error:roleError}=await client.rpc('is_auto_club_admin');if(roleError||data!==true){await client.auth.signOut();setLoggedIn(null);notice('This account is not authorized as a NEWGIGZ Auto Club administrator.');return;}setLoggedIn(user);await refresh();}
+async function checkAccess(){if(!client)return;const token=++accessGeneration;setLoggedIn(null);const {data:{user},error}=await client.auth.getUser();if(token!==accessGeneration)return;if(error||!user){setLoggedIn(null);return;}const {data,error:roleError}=await client.rpc('is_auto_club_admin');if(token!==accessGeneration)return;if(roleError||data!==true){await client.auth.signOut();if(token!==accessGeneration)return;setLoggedIn(null);notice('This account is not authorized as a NEWGIGZ Auto Club administrator.');return;}setLoggedIn(user);await refresh();}
 el('login').addEventListener('submit',async(e)=>{e.preventDefault();if(!client)return;notice('Signing in...');const {error}=await client.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error){notice('Unable to sign in. Check your credentials.');return;}notice('');await checkAccess();});
 el('refresh').addEventListener('click',refresh);
-el('logout').addEventListener('click',async()=>{if(client)await client.auth.signOut();setLoggedIn(null);notice('Signed out.');});
-if(client)checkAccess();
+el('logout').addEventListener('click',async()=>{accessGeneration++;setLoggedIn(null);if(client)await client.auth.signOut();notice('Signed out.');});
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){accessGeneration++;setLoggedIn(null);}});checkAccess();}
 
 async function showSubscription(dealerId, output, button){
  if(button.disabled)return;
