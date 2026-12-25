@@ -134,7 +134,7 @@ const assert = require('node:assert/strict');
  await mock.getByRole('button',{name:'Close photograph manager'}).click();
  assert.equal(await mock.locator('.photo-manager').isVisible(),false);
  await mock.evaluate(()=>{window.__paginationFixture=Array.from({length:26},(_,i)=>({...window.__mockDraft,id:'synthetic-'+i,model:'Pagination '+(i+1)}));});
- await mock.locator('#inventory-status-filter').selectOption('all');
+ await mock.locator('#inventory-status-filter').selectOption("");
  await mock.waitForFunction(()=>document.querySelector('#vehicle-list').textContent.includes('Pagination 25')&&!document.querySelector('#inventory-next').disabled);
  assert.deepEqual(await mock.evaluate(()=>window.__lastRange),[0,25]);
  assert.equal(await mock.locator('#inventory-prev').isDisabled(),true);
