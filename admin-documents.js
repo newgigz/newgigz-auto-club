@@ -121,9 +121,12 @@ function privatePDFButton(doc) {
 
     button.onclick = async () => {
         button.disabled = true;
+        const stamp = request;
+        const active = () => stamp === request && button.isConnected && !root.hidden && !dashboard.hidden;
 
         try {
-            await requireAdmin();
+            const user = await requireAdmin();
+            if (!active()) return;
 
             const { data, error } = await client.storage
                 .from(BUCKET)
@@ -135,6 +138,8 @@ function privatePDFButton(doc) {
                 );
             }
 
+            const latest = await requireAdmin();
+            if (!active() || latest.id !== user.id) return;
             const link = document.createElement('a');
 
             link.href = data.signedUrl;
@@ -146,7 +151,7 @@ function privatePDFButton(doc) {
             link.remove();
 
         } catch (error) {
-            msg('Unable to open PDF: ' + error.message);
+            if (active()) msg('Unable to open PDF: ' + error.message);
         } finally {
             button.disabled = false;
         }
@@ -250,11 +255,15 @@ function reviewControls(doc, dealer, label) {
             `Version ${doc.version_number} for ${dealer.legal_name}?`
         )) return;
 
+        const stamp = request;
+        const active = () => stamp === request && section.isConnected && !root.hidden && !dashboard.hidden;
+        if (!active()) return;
         busy = true;
         setDisabled(true);
 
         try {
             const user = await requireAdmin();
+            if (!active()) return;
 
             if (action === 'verify') {
                 const { data, error } = await client
@@ -270,6 +279,7 @@ function reviewControls(doc, dealer, label) {
                     .select('id,review_status,is_current')
                     .single();
 
+                if (!active()) return;
                 if (error) throw error;
 
                 if (
@@ -295,6 +305,7 @@ function reviewControls(doc, dealer, label) {
                     }
                 );
 
+                if (!active()) return;
                 if (error) throw error;
 
                 const { data, error: checkError } =
@@ -304,6 +315,7 @@ function reviewControls(doc, dealer, label) {
                         .eq('id', doc.id)
                         .single();
 
+                if (!active()) return;
                 if (
                     checkError ||
                     data?.review_status !== 'rejected' ||
@@ -324,7 +336,7 @@ function reviewControls(doc, dealer, label) {
             await refresh();
 
         } catch (error) {
-            msg('Document review error: ' + error.message);
+            if (active()) msg('Document review error: ' + error.message);
         } finally {
             busy = false;
             setDisabled(false);
