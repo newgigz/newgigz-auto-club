@@ -30,6 +30,8 @@ const assert = require('node:assert/strict');
  assert.equal(await page.locator('#login').isVisible(),false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Desktop horizontal overflow');
  const mock=await browser.newPage();
+ const pageErrors=[];
+ mock.on('pageerror',error=>{pageErrors.push(error.message);console.error('Mock page error:',error.message);});
  await mock.route('**/*',route=>{
   const url=route.request().url();
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
@@ -43,7 +45,8 @@ const assert = require('node:assert/strict');
   return new URL(url).origin==='http://127.0.0.1:8765'?route.continue():route.abort();
  });
  await mock.goto('http://127.0.0.1:8765/dealer.html');
- await mock.locator('#tab-login').click();
+ // Initial signed-out render selects login; wait for actual module initialization.
+ await mock.waitForFunction(()=>document.querySelector('#tab-login').getAttribute('aria-pressed')==='true' && !document.querySelector('#login').hidden, null, {timeout:10000}).catch(error=>{throw new Error('Initial auth render failed: '+pageErrors.join('; ')+' '+error.message);});
  await mock.locator('#login-email').fill('synthetic@example.test');
  await mock.locator('#login-password').fill('synthetic-password');
  await mock.locator('#login button[type=submit]').click();
@@ -56,6 +59,7 @@ const assert = require('node:assert/strict');
  await mock.locator('#signup button[type=submit]').click();
  await mock.waitForFunction(()=>document.querySelector('#notice').textContent.includes('email confirmation link'));
  assert.equal(await mock.evaluate(()=>window.__mockSignup),'synthetic@example.test');
+ assert.deepEqual(pageErrors,[]);
  await mock.close();
  console.log('PASS: isolated dealer markup, keyboard skip link and narrow viewport smoke checks');
  }finally{await browser.close();}
