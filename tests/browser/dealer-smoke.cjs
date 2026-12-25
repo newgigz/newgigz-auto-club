@@ -35,7 +35,7 @@ const assert = require('node:assert/strict');
  await mock.route('**/*',route=>{
   const url=route.request().url();
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm') return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
-   export function createClient(){return {from(table){if(table!=='dealerships')throw Error('Unexpected mock table '+table);return {select(){return this;},eq(column,value){if(column!=='owner_user_id'||value!=='22222222-2222-4222-8222-222222222222')throw Error('Unexpected owner scope');return this;},async maybeSingle(){return {data:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',legal_name:'Synthetic Motors',city:'Atlanta',state:'GA',status:'pending',created_at:'2026-01-01T00:00:00Z'},error:null};}};},storage:{from(){return {}; }},auth:{
+   export function createClient(){return {from(table){if(table==='dealership_subscriptions'||table==='vehicles'){let countOnly=false;return {select(columns,options){countOnly=options?.head===true;return this;},eq(column,value){if(column==='dealership_id'&&value!=='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')throw Error('Unexpected dealership scope');return this;},order(){return this;},async range(){return {data:[],error:null};},async maybeSingle(){return {data:{status:'trial',trial_started_at:new Date(Date.now()-86400000).toISOString(),trial_ends_at:new Date(Date.now()+150*86400000).toISOString(),trial_listing_limit:20},error:null};},then(resolve,reject){return Promise.resolve(countOnly?{count:3,error:null}:{data:[],error:null}).then(resolve,reject);}};}if(table!=='dealerships')throw Error('Unexpected mock table '+table);return {select(){return this;},eq(column,value){if(column!=='owner_user_id'||value!=='22222222-2222-4222-8222-222222222222')throw Error('Unexpected owner scope');return this;},async maybeSingle(){return {data:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',legal_name:'Synthetic Motors',city:'Atlanta',state:'GA',status:location.search.includes('approved')?'approved':'pending',created_at:'2026-01-01T00:00:00Z'},error:null};}};},storage:{from(){return {}; }},auth:{
     onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null));return {data:{subscription:{unsubscribe(){}}}};},
     async getUser(){return {data:{user:null},error:null};},
     async signUp(args){window.__mockSignup=args.email;return {data:{},error:null};},
@@ -68,6 +68,18 @@ const assert = require('node:assert/strict');
  assert.equal(await mock.locator('#user-email').textContent(),'synthetic@example.test');
  assert.equal(await mock.locator('#inventory').isVisible(),false);
  assert.equal(await mock.locator('#application').isVisible(),false);
+ await mock.goto('http://127.0.0.1:8765/dealer.html?approved');
+ await mock.waitForFunction(()=>document.querySelector('#tab-login').getAttribute('aria-pressed')==='true'&&!document.querySelector('#login').hidden);
+ await mock.locator('#login-email').fill('synthetic@example.test');
+ await mock.locator('#login-password').fill('synthetic-valid-password');
+ await mock.locator('#login button[type=submit]').click();
+ await mock.waitForFunction(()=>document.querySelector('#subscription-summary').textContent.includes('Available: 17'));
+ assert.equal(await mock.locator('#inventory').isVisible(),true);
+ assert.match(await mock.locator('#subscription-summary').textContent(),/Published: 3 \/ 20/);
+ assert.match(await mock.locator('#subscription-summary').textContent(),/Founding dealership trial/);
+ await mock.waitForFunction(()=>document.querySelector('#vehicle-list').textContent.includes('No vehicles match'));
+ assert.equal(await mock.locator('#inventory-prev').isDisabled(),true);
+ assert.equal(await mock.locator('#inventory-next').isDisabled(),true);
  assert.deepEqual(pageErrors,[]);
  await mock.close();
  console.log('PASS: isolated dealer markup, keyboard skip link and narrow viewport smoke checks');
