@@ -56,7 +56,7 @@ async function refresh() {
     card.append(actions);list.append(card);
   }
 }
-async function checkAccess(){if(!client)return;const token=++accessGeneration;setLoggedIn(null);const {data:{user},error}=await client.auth.getUser();if(token!==accessGeneration)return;if(error||!user){setLoggedIn(null);return;}const {data,error:roleError}=await client.rpc('is_auto_club_admin');if(token!==accessGeneration)return;if(roleError||data!==true){await client.auth.signOut();if(token!==accessGeneration)return;setLoggedIn(null);notice('This account is not authorized as a NEWGIGZ Auto Club administrator.');return;}setLoggedIn(user);await refresh();}
+async function checkAccess(){if(!client)return;const token=++accessGeneration;setLoggedIn(null);const {data:{user},error}=await client.auth.getUser();if(token!==accessGeneration)return;if(error||!user){setLoggedIn(null);return;}const {data,error:roleError}=await client.rpc('is_auto_club_admin');if(token!==accessGeneration)return;if(roleError||data!==true){setLoggedIn(null);notice('This account is not authorized as a NEWGIGZ Auto Club administrator.');await client.auth.signOut();return;}setLoggedIn(user);await refresh();}
 el('login').addEventListener('submit',async(e)=>{e.preventDefault();if(!client)return;notice('Signing in...');const {error}=await client.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error){notice('Unable to sign in. Check your credentials.');return;}notice('');await checkAccess();});
 el('refresh').addEventListener('click',refresh);
 el('logout').addEventListener('click',async()=>{accessGeneration++;setLoggedIn(null);if(client)await client.auth.signOut();notice('Signed out.');});
