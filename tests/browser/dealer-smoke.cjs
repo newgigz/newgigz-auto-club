@@ -149,12 +149,12 @@ const assert = require('node:assert/strict');
  await mock.close();
  const admin=await browser.newPage();
  const adminErrors=[];
- admin.on('pageerror',error=>adminErrors.push(error.message));
+ admin.on('pageerror',error=>{adminErrors.push(error.message);console.error('Admin page error:',error.message);});
  await admin.route('**/*',route=>{
   const url=route.request().url();
   if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:`
    const callbacks=[];
-   export function createClient(){return {
+   export function createClient(){window.__adminReady=true;return {
     auth:{async getUser(){return {data:{user:window.__adminUser||null},error:null};},async signInWithPassword(args){window.__adminUser={id:'synthetic-admin',email:args.email};window.__allowed=args.email==='admin@example.test';return {error:null};},async signOut(){window.__adminUser=null;window.__allowed=false;callbacks.forEach(cb=>cb('SIGNED_OUT',null));return {error:null};},onAuthStateChange(cb){callbacks.push(cb);return {data:{subscription:{unsubscribe(){}}}};}},
     async rpc(name){if(name==='is_auto_club_admin')return {data:window.__allowed===true,error:null};throw Error('Unexpected admin RPC '+name);},
     from(table){if(!window.__allowed)throw Error('Unauthorized table access');if(table==='dealerships')return {select(){return this;},order(){return this;},async limit(){window.__adminReads=(window.__adminReads||0)+1;return {data:[{id:'synthetic-dealer',legal_name:'Synthetic Admin Motors',status:'pending',created_at:'2026-01-01T00:00:00Z'}],error:null};}};if(table==='dealership_documents')return {select(){return this;},eq(){return this;},async order(){return {data:[],error:null};}};throw Error('Unexpected admin table '+table);}
@@ -163,6 +163,7 @@ const assert = require('node:assert/strict');
   return new URL(url).origin==='http://127.0.0.1:8765'?route.continue():route.abort();
  });
  await admin.goto('http://127.0.0.1:8765/admin.html');
+ await admin.waitForFunction(()=>window.__adminReady===true);
  assert.equal(await admin.locator('#dashboard').isVisible(),false);
  async function adminLogin(email){await admin.locator('#email').fill(email);await admin.locator('#password').fill('synthetic-password');await admin.locator('#login button[type=submit]').click();}
  await adminLogin('dealer@example.test');
