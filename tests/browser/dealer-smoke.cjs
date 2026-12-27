@@ -156,8 +156,8 @@ const assert = require('node:assert/strict');
    const callbacks=[];
    export function createClient(){window.__adminReady=true;return {
     auth:{async getUser(){return {data:{user:window.__adminUser||null},error:null};},async signInWithPassword(args){window.__adminUser={id:'synthetic-admin',email:args.email};window.__allowed=args.email==='admin@example.test';callbacks.forEach(cb=>cb('SIGNED_IN',{user:window.__adminUser}));return {error:null};},async signOut(){window.__adminUser=null;window.__allowed=false;callbacks.forEach(cb=>cb('SIGNED_OUT',null));return {error:null};},onAuthStateChange(cb){callbacks.push(cb);return {data:{subscription:{unsubscribe(){}}}};}},
-    async rpc(name){if(name==='is_auto_club_admin')return {data:window.__allowed===true,error:null};if(name==='reject_dealership_document'&&window.__allowed){const args=arguments[1];const doc=window.__docs.find(d=>d.id===args.p_document_id);if(!doc||doc.review_status!=='pending'||args.p_reason.length<15)throw Error('Invalid rejection');Object.assign(doc,{review_status:'rejected',rejection_reason:args.p_reason});window.__docWrites++;return {error:null};}throw Error('Unexpected admin RPC '+name);},
-    from(table){if(!window.__allowed)throw Error('Unauthorized table access');if(table==='dealerships')return {select(){return this;},order(){return this;},async limit(){window.__adminReads=(window.__adminReads||0)+1;return {data:[{id:'synthetic-dealer',legal_name:'Synthetic Admin Motors',status:'pending',created_at:'2026-01-01T00:00:00Z'}],error:null};}};if(table==='dealership_documents'){let scope={},values=null;return {select(){return this;},eq(key,value){scope[key]=value;return this;},async order(){if(scope.dealership_id!=='synthetic-dealer')throw Error('Unexpected document scope');return {data:window.__docs||[],error:null};},update(v){values=v;return this;},async single(){const doc=window.__docs.find(d=>d.id===scope.id);if(!doc)throw Error('Missing document');if(values){if(scope.is_current!==true||scope.review_status!=='pending'||doc.review_status!=='pending'||values.verified_by!=='synthetic-admin'||values.verification_notes.length<15)throw Error('Unsafe verification');Object.assign(doc,values,{review_status:'verified'});window.__docWrites++;}return {data:doc,error:null};}};}throw Error('Unexpected admin table '+table);}
+    async rpc(name){if(name==='is_auto_club_admin')return {data:window.__allowed===true,error:null};if(name==='reject_dealership_document'&&window.__allowed){const args=arguments[1];const doc=window.__docs.find(d=>d.id===args.p_document_id);if(!doc||doc.review_status!=='pending'||args.p_reason.length<15)throw Error('Invalid rejection');Object.assign(doc,{review_status:'rejected',rejection_reason:args.p_reason});window.__docWrites++;return {error:null};}if(name==='review_dealership'&&window.__allowed){const args=arguments[1];window.__approvalCalls=(window.__approvalCalls||0)+1;if(args.p_dealership_id!=='synthetic-dealer'||args.p_status!=='approved'||args.p_license_verified!==true||!args.p_review_notes||!window.__docs.every(d=>d.review_status==='verified'))throw Error('Unsafe approval');window.__dealerApproved=true;return {error:null};}throw Error('Unexpected admin RPC '+name);},
+    from(table){if(!window.__allowed)throw Error('Unauthorized table access');if(table==='dealerships')return {select(){return this;},order(){return this;},async limit(){window.__adminReads=(window.__adminReads||0)+1;return {data:[{id:'synthetic-dealer',legal_name:'Synthetic Admin Motors',status:window.__dealerApproved?'approved':'pending',created_at:'2026-01-01T00:00:00Z'}],error:null};}};if(table==='dealership_documents'){let scope={},values=null;return {select(){return this;},eq(key,value){scope[key]=value;return this;},async order(){if(scope.dealership_id!=='synthetic-dealer')throw Error('Unexpected document scope');return {data:window.__docs||[],error:null};},update(v){values=v;return this;},async single(){const doc=window.__docs.find(d=>d.id===scope.id);if(!doc)throw Error('Missing document');if(values){if(scope.is_current!==true||scope.review_status!=='pending'||doc.review_status!=='pending'||values.verified_by!=='synthetic-admin'||values.verification_notes.length<15)throw Error('Unsafe verification');Object.assign(doc,values,{review_status:'verified'});window.__docWrites++;}return {data:doc,error:null};}};}throw Error('Unexpected admin table '+table);}
    };}
   `});
   return new URL(url).origin==='http://127.0.0.1:8765'?route.continue():route.abort();
@@ -197,6 +197,25 @@ const assert = require('node:assert/strict');
  await admin.waitForFunction(()=>document.querySelector('#doc-review-list').textContent.includes('Awaiting corrected document submission'));
  assert.equal(await admin.evaluate(()=>window.__docWrites),2);
  assert.match(await docs.textContent(),/Document verification incomplete/);
+ const application=admin.locator('#applications');
+ await application.getByRole('checkbox').check();
+ await application.locator('textarea').fill('Synthetic independent license and legal identity verification');
+ admin.once('dialog',dialog=>dialog.accept());
+ await application.getByRole('button',{name:'Approve',exact:true}).click();
+ await admin.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Approval blocked'));
+ assert.equal(await admin.evaluate(()=>window.__approvalCalls||0),0);
+ await admin.evaluate(()=>{const doc=window.__docs.find(d=>d.document_type==='dealer_license');Object.assign(doc,{review_status:'pending',version_number:2,original_filename:'corrected-license.pdf',rejection_reason:null});});
+ await docs.getByRole('button',{name:'Refresh document reviews'}).click();
+ await license.locator('textarea').fill('Synthetic corrected license independently verified');
+ await license.getByRole('checkbox').check();
+ admin.once('dialog',dialog=>dialog.accept());
+ await license.getByRole('button',{name:'Mark document verified'}).click();
+ await admin.waitForFunction(()=>document.querySelector('#doc-review-list').textContent.includes('Document verification requirements satisfied'));
+ admin.once('dialog',dialog=>dialog.accept());
+ await application.getByRole('button',{name:'Approve',exact:true}).click();
+ await admin.waitForFunction(()=>document.querySelector('#notice').textContent.includes('changed to approved'));
+ assert.equal(await admin.evaluate(()=>window.__approvalCalls),1);
+ await admin.waitForFunction(()=>document.querySelector('#applications .pill').textContent==='approved');
  await admin.locator('#logout').click();
  await admin.waitForFunction(()=>document.querySelector('#dashboard').hidden);
  assert.equal(await admin.locator('#applications').textContent(),'');
