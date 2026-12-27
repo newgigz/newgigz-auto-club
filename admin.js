@@ -1,3 +1,4 @@
+import { documentsReady } from './dealer-document-readiness.mjs';
 import { subscriptionEntitlement } from './subscription-entitlement.mjs';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 // Use only the browser-safe publishable key for THIS Auto Club Supabase project.
@@ -46,6 +47,14 @@ async function refresh() {
         const auth=await client.auth.getUser(), role=await client.rpc('is_auto_club_admin');
         if(!active())return;
         if(auth.error||auth.data?.user?.id!==owner||role.error||role.data!==true){accessGeneration++;setLoggedIn(null);notice('Administrator authorization could not be confirmed.');return;}
+        if(status==='approved'){
+          try{
+            const docs=await client.from('dealership_documents').select('document_type,is_current,review_status,verified_at,verified_by').eq('dealership_id',d.id).order('version_number',{ascending:false});
+            if(!active())return;
+            if(docs.error||!documentsReady(docs.data,['formation','dealer_license'])){notice('Approval blocked: both current documents must be independently verified.');updateButtons();return;}
+          }catch{if(active()){notice('Approval blocked: document verification could not be confirmed.');updateButtons();}return;}
+        }
+        if(!active())return;
         const {error}=await client.rpc('review_dealership',{p_dealership_id:d.id,p_status:status,p_license_verified:checkbox.checked,p_review_notes:reviewNotes});
         if(!active())return;
         if(error){notice(`Update failed: ${error.message}`);updateButtons();return;}
