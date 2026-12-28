@@ -63,6 +63,22 @@ jobs:
           if PGHOST=production.example.test bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 2; fi
           if PGDATABASE=postgres bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 2; fi
           if bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 3; fi
+      - name: Verify publication acceptance runner fails closed
+        run: |
+          bash -n scripts/verify-publication-acceptance.sh
+          reject() {
+            local expected="$1"; shift
+            if "$@"; then echo 'Unexpected success'; exit 1; else test "$?" -eq "$expected"; fi
+          }
+          reject 2 env PGHOST=production.example.test bash scripts/verify-publication-acceptance.sh inspection
+          reject 2 env PGDATABASE=postgres bash scripts/verify-publication-acceptance.sh inspection
+          reject 2 env PGHOSTADDR=192.0.2.1 bash scripts/verify-publication-acceptance.sh inspection
+          reject 2 env PGSERVICE=synthetic bash scripts/verify-publication-acceptance.sh inspection
+          reject 2 env PGOPTIONS=-csearch_path=public bash scripts/verify-publication-acceptance.sh inspection
+          reject 2 bash scripts/verify-publication-acceptance.sh unknown
+          for stage in inspection pending-trial approved-capacity; do
+            reject 3 bash scripts/verify-publication-acceptance.sh "$stage"
+          done
       - name: Report scope
         run: |
           echo 'PostgreSQL preflight and synthetic atomicity smoke test only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
