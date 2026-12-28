@@ -26,6 +26,6 @@ if (search && searchStatus) {
       zipInput.focus();
       return;
     }
-    searchStatus.textContent = 'Vehicle search is coming soon. No public listings are live yet. We are onboarding licensed Georgia dealerships.';
+    searchStatus.textContent = 'Vehicle search is coming soon. No public listings are live yet. Licensed dealerships across all 50 U.S. states may express interest, subject to verification and approval.';
   });
 }
