@@ -81,6 +81,21 @@ jobs:
           for stage in inspection pending-trial approved-capacity; do
             reject 3 bash scripts/verify-publication-acceptance.sh "$stage"
           done
+      - name: Verify launch gate report matches evidence manifest
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          import assert from 'node:assert/strict';
+          const gates=JSON.parse(readFileSync('docs/launch-gates.json','utf8')).gates;
+          const expected=gates.filter(g=>g.status!=='verified'||typeof g.evidence!=='string'||g.evidence.trim().length<15).map(g=>g.id);
+          const result=spawnSync(process.execPath,['scripts/check-launch-readiness.mjs'],{encoding:'utf8'});
+          assert.equal(result.status,expected.length?1:0,result.stderr);
+          const report=JSON.parse(result.stdout);
+          assert.equal(report.ready,expected.length===0);
+          assert.deepEqual([...report.blocked].sort(),expected.sort());
+          console.log('Launch evidence report verified; readiness:',report.ready);
+          JS
       - name: Report scope
         run: |
           echo 'PostgreSQL preflight and synthetic atomicity smoke test only; no recovered application schema or Phase 7 tests executed.' >> "$GITHUB_STEP_SUMMARY"
