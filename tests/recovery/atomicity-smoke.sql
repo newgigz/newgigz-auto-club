@@ -27,5 +27,24 @@ BEGIN
   INSERT INTO audit_probe SELECT id FROM changed;
   IF (SELECT count(*) FROM audit_probe) <> 2 THEN RAISE EXCEPTION 'Idempotency failed'; END IF;
   RAISE NOTICE 'PASS: synthetic retry is idempotent';
+  -- A subsequent failure must not erase earlier successful work in the outer transaction.
+  INSERT INTO resource_probe VALUES (3,true),(4,true);
+  BEGIN
+    WITH changed AS (UPDATE resource_probe SET enabled=false WHERE enabled RETURNING id)
+    INSERT INTO audit_probe SELECT id FROM changed;
+    RAISE EXCEPTION 'Injected post-audit failure' USING ERRCODE='P7702';
+  EXCEPTION WHEN SQLSTATE 'P7702' THEN NULL;
+  END;
+  IF (SELECT array_agg(id ORDER BY id) FROM resource_probe WHERE enabled) IS DISTINCT FROM ARRAY[3,4]
+     OR (SELECT array_agg(resource_id ORDER BY resource_id) FROM audit_probe) IS DISTINCT FROM ARRAY[1,2] THEN
+    RAISE EXCEPTION 'Post-audit rollback corrupted prior work';
+  END IF;
+  WITH changed AS (UPDATE resource_probe SET enabled=false WHERE enabled RETURNING id)
+  INSERT INTO audit_probe SELECT id FROM changed;
+  IF EXISTS (SELECT 1 FROM resource_probe WHERE enabled)
+     OR (SELECT array_agg(resource_id ORDER BY resource_id) FROM audit_probe) IS DISTINCT FROM ARRAY[1,2,3,4] THEN
+    RAISE EXCEPTION 'Second batch retry failed';
+  END IF;
+  RAISE NOTICE 'PASS: synthetic post-audit failure preserves prior successful batch and retries';
 END $$;
 ROLLBACK;
