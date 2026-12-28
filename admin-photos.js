@@ -10,6 +10,7 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
     if (error || !data?.user) throw new Error('Administrator sign-in required.');
     const role = await client.rpc('is_auto_club_admin');
     if (role.error || role.data !== true) throw new Error('Administrator access required.');
+    return data.user;
   }
   async function mount(parent, vehicle, dealer, onReadiness = () => {}) {
     const epoch = generation;
@@ -20,10 +21,13 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
     const message = element('p', 'Loading photographs…'); message.setAttribute('role','status'); panel.append(message);
     onReadiness(false);
     try {
-      await authorize();
+      const reviewer = await authorize();
+      if (!active()) return;
       const {data, error} = await client.from('vehicle_photos').select('id,vehicle_id,storage_path,display_order,is_primary,status,reviewed_by,reviewed_at,review_notes').eq('vehicle_id',vehicle.id).order('display_order');
       if (error) throw error;
       if (!active()) return;
+      const currentReviewer = await authorize();
+      if (!active() || currentReviewer.id !== reviewer.id) return;
       const photos = data || [];
       message.textContent = `${photos.length} photograph(s). An approved primary photograph is required to publish.`;
       const grid = element('div', undefined, 'admin-photo-grid'); panel.append(grid);
@@ -39,10 +43,13 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
         preview.onclick = async () => {
           preview.disabled = true; img.hidden = true; img.removeAttribute('src');
           try {
-            await authorize();
+            const reviewer = await authorize();
+            if (!active()) return;
             const {data,error} = await client.storage.from('vehicle-photos').createSignedUrl(photo.storage_path,60);
             if(error || !data?.signedUrl) throw error || new Error('Preview unavailable.');
             if(!active()) return;
+            const currentReviewer = await authorize();
+            if(!active() || currentReviewer.id !== reviewer.id) return;
             img.onload = () => { if(active()) { img.hidden=false; status.textContent='Private preview loaded. Link expires after 60 seconds.'; } };
             img.onerror = () => { if(active()) { img.hidden=true; status.textContent='Image could not be loaded. Refresh the preview.'; } };
             img.src=data.signedUrl;
@@ -73,7 +80,7 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
         }
       }
       // Advisory only: the database independently validates storage and publication.
-      if(active()) onReadiness(photos.some(p=>p.is_primary && p.status==='approved'));
+      if(active()) onReadiness(photos.filter(p=>p.is_primary===true).length===1 && photos.some(p=>p.is_primary===true && p.status==='approved'));
     } catch(e) { if(active()) message.textContent=e.message || 'Unable to load photographs.'; }
   }
   return { mount, clear };
