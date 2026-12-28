@@ -24,6 +24,19 @@ const assert = require('node:assert/strict');
  for(const id of ['discover','how','dealers','faq','contact']){
   assert.equal(await page.locator('#'+id).count(),1,'Missing marketplace section '+id);
  }
+ // Prelaunch search must validate input and never advertise unavailable inventory.
+ await page.locator('#zip').fill('1234');
+ await page.locator('#search button[type="submit"]').click();
+ assert.match(await page.locator('#search-status').textContent(),/valid five-digit ZIP code/);
+ assert.equal(await page.locator('#zip').evaluate(e=>e===document.activeElement),true);
+ await page.locator('#zip').fill('30303');
+ await page.locator('#search button[type="submit"]').click();
+ assert.match(await page.locator('#search-status').textContent(),/No public listings are live yet/);
+ assert.match(await page.locator('#search-status').textContent(),/all 50 U.S. states/);
+ assert.match(await page.locator('#search-status').textContent(),/subject to verification and approval/);
+ const states=await page.locator('#state option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
+ assert.equal(states.length,50);
+ assert.equal(new Set(states).size,50);
  await page.locator('a[href="dealer.html"]').first().click();
  assert.equal(new URL(page.url()).pathname,'/dealer.html');
  assert.equal(await page.locator('#signup').isVisible(),true);
