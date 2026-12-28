@@ -68,6 +68,39 @@ jobs:
           if PGSERVICE=synthetic bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 2; fi
           if PGOPTIONS=-csearch_path=public bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 2; fi
           if bash scripts/verify-recovered-database.sh; then exit 1; else test "$?" -eq 3; fi
+      - name: Verify original container recovery runner fails closed
+        run: |
+          bash -n scripts/verify-existing-isolated-container.sh
+          reject() {
+            if "$@"; then echo 'Unexpected success'; exit 1; else test "$?" -eq 2; fi
+          }
+          reject bash scripts/verify-existing-isolated-container.sh
+          reject bash scripts/verify-existing-isolated-container.sh --confirm-isolated-synthetic-database extra
+          mockdir="$(mktemp -d)"
+          trap 'rm -rf "$mockdir"' EXIT
+          cat > "$mockdir/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -eu
+          case "$*" in
+            *State.Running*) echo "${MOCK_RUNNING:-true}";;
+            *PortBindings*) echo "${MOCK_PORTS:-0}";;
+            *NetworkMode*) echo "${MOCK_NETWORK:-newgigz-test-network}";;
+            *Internal*) echo "${MOCK_INTERNAL:-true}";;
+            *current_database*) echo "${MOCK_DATABASE:-newgigz_concurrency_test}";;
+            *auth.users*) echo f;;
+            *) echo 'Unexpected Docker command' >&2; exit 99;;
+          esac
+          SH
+          chmod +x "$mockdir/docker"
+          export PATH="$mockdir:$PATH"
+          runner=scripts/verify-existing-isolated-container.sh
+          confirm=--confirm-isolated-synthetic-database
+          reject env MOCK_RUNNING=false bash "$runner" "$confirm"
+          reject env MOCK_PORTS=1 bash "$runner" "$confirm"
+          reject env MOCK_NETWORK=bridge bash "$runner" "$confirm"
+          reject env MOCK_INTERNAL=false bash "$runner" "$confirm"
+          reject env MOCK_DATABASE=postgres bash "$runner" "$confirm"
+          reject bash "$runner" "$confirm"
       - name: Verify publication acceptance runner fails closed
         run: |
           bash -n scripts/verify-publication-acceptance.sh
