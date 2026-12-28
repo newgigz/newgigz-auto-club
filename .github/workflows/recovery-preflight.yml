@@ -46,6 +46,8 @@ jobs:
           SQL
       - name: Verify synthetic failure recovery
         run: psql -X -v ON_ERROR_STOP=1 -f tests/recovery/atomicity-smoke.sql
+      - name: Verify synthetic concurrent publication capacity
+        run: bash tests/recovery/capacity-concurrency-smoke.sh
       - name: Verify incomplete recovery is rejected
         run: bash tests/recovery/contract-negative.sh
       - name: Check administrator browser module syntax
