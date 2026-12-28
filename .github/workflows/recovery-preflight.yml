@@ -58,7 +58,7 @@ jobs:
           node --input-type=module --check < vehicle-review.js
           node --input-type=module --check < admin-photos.js
       - name: Test dealership document readiness
-        run: node --test tests/dealer-document-readiness.test.mjs tests/vehicle-validation.test.mjs tests/vin-decoder.test.mjs tests/inventory-lifecycle.test.mjs tests/subscription-entitlement.test.mjs tests/buyer-inquiry.test.mjs tests/crm-lead-status.test.mjs tests/dealer-reputation.test.mjs tests/review-moderation.test.mjs tests/business-analytics.test.mjs tests/dealer-analytics.test.mjs tests/traffic-analytics.test.mjs tests/marketing-eligibility.test.mjs tests/campaign-planner.test.mjs tests/market-intelligence.test.mjs tests/geographic-demand.test.mjs tests/listing-seo.test.mjs
+        run: node --test tests/dealer-document-readiness.test.mjs tests/vehicle-validation.test.mjs tests/vin-decoder.test.mjs tests/inventory-lifecycle.test.mjs tests/subscription-entitlement.test.mjs tests/buyer-inquiry.test.mjs tests/crm-lead-status.test.mjs tests/dealer-reputation.test.mjs tests/review-moderation.test.mjs tests/business-analytics.test.mjs tests/dealer-analytics.test.mjs tests/traffic-analytics.test.mjs tests/marketing-eligibility.test.mjs tests/campaign-planner.test.mjs tests/market-intelligence.test.mjs tests/geographic-demand.test.mjs tests/listing-seo.test.mjs tests/launch-readiness.test.mjs
       - name: Verify recovery runner fails closed
         run: |
           bash -n scripts/verify-recovered-database.sh
