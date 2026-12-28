@@ -43,13 +43,13 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
         preview.onclick = async () => {
           preview.disabled = true; img.hidden = true; img.removeAttribute('src');
           try {
-            const reviewer = await authorize();
-            if (!active()) return;
+            const previewReviewer = await authorize();
+            if (!active() || previewReviewer.id !== reviewer.id) return;
             const {data,error} = await client.storage.from('vehicle-photos').createSignedUrl(photo.storage_path,60);
             if(error || !data?.signedUrl) throw error || new Error('Preview unavailable.');
             if(!active()) return;
             const currentReviewer = await authorize();
-            if(!active() || currentReviewer.id !== reviewer.id) return;
+            if(!active() || currentReviewer.id !== previewReviewer.id) return;
             img.onload = () => { if(active()) { img.hidden=false; status.textContent='Private preview loaded. Link expires after 60 seconds.'; } };
             img.onerror = () => { if(active()) { img.hidden=true; status.textContent='Image could not be loaded. Refresh the preview.'; } };
             img.src=data.signedUrl;
@@ -61,7 +61,7 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
         const history = element('details'); history.append(element('summary','Review history')); const entries=element('div'); history.append(entries); card.append(history);
         history.addEventListener('toggle', async () => {
           if(!history.open) return; entries.textContent='Loading history…';
-          try { await authorize(); const {data,error}=await client.from('vehicle_photo_reviews').select('previous_status,new_status,review_notes,reviewed_by,reviewed_at').eq('vehicle_photo_id',photo.id).order('reviewed_at',{ascending:false}).limit(100); if(error) throw error; if(!active()) return; entries.replaceChildren(); for(const r of data||[]) entries.append(element('p',`${new Date(r.reviewed_at).toLocaleString()} · ${r.previous_status} → ${r.new_status} · ${r.review_notes} · Reviewer: ${r.reviewed_by}`)); if(!data?.length) entries.textContent='No review history.'; } catch(e) { if(active()) entries.textContent=e.message || 'History unavailable.'; }
+          try { const historyReviewer=await authorize(); if(!active() || historyReviewer.id!==reviewer.id) return; const {data,error}=await client.from('vehicle_photo_reviews').select('previous_status,new_status,review_notes,reviewed_by,reviewed_at').eq('vehicle_photo_id',photo.id).order('reviewed_at',{ascending:false}).limit(100); if(error) throw error; if(!active()) return; const currentReviewer=await authorize(); if(!active() || !history.open || currentReviewer.id!==historyReviewer.id) return; entries.replaceChildren(); for(const r of data||[]) entries.append(element('p',`${new Date(r.reviewed_at).toLocaleString()} · ${r.previous_status} → ${r.new_status} · ${r.review_notes} · Reviewer: ${r.reviewed_by}`)); if(!data?.length) entries.textContent='No review history.'; } catch(e) { if(active()) entries.textContent=e.message || 'History unavailable.'; }
         });
         const label=element('label','Photograph review notes (required)'); const notes=element('textarea'); notes.id=`photo-notes-${photo.id}`; notes.maxLength=2000; label.htmlFor=notes.id; card.append(label,notes);
         const eligible=dealer?.status==='approved' && ['draft','pending_review','published'].includes(vehicle.status);
@@ -73,7 +73,7 @@ export function createAdminPhotoManager(client, { onReviewed = async () => {} } 
             const reason=notes.value.trim();
             if(!confirm(`Mark photograph ${photo.display_order} ${decision}?${decision==='rejected'&&photo.is_primary&&vehicle.status==='published'?' This may withdraw the vehicle from publication.':''}`)) return;
             busy=true; sync();
-            try { await authorize(); if(!active()) return; const {error}=await client.rpc('review_vehicle_photo',{p_photo_id:photo.id,p_status:decision,p_review_notes:reason}); if(error) throw error; if(!active()) return; status.textContent='Review recorded. Refreshing vehicle status…'; onReadiness(false); await onReviewed(); }
+            try { const decisionReviewer=await authorize(); if(!active() || decisionReviewer.id!==reviewer.id) return; const {error}=await client.rpc('review_vehicle_photo',{p_photo_id:photo.id,p_status:decision,p_review_notes:reason}); if(error) throw error; if(!active()) return; const currentReviewer=await authorize(); if(!active() || currentReviewer.id!==decisionReviewer.id) return; status.textContent='Review recorded. Refreshing vehicle status…'; onReadiness(false); await onReviewed(); }
             catch(e) { if(active()) status.textContent=e.message || 'Review or refresh failed. Refresh before retrying.'; }
             finally { busy=false; if(active()) sync(); }
           };
